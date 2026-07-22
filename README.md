@@ -1,0 +1,132 @@
+# assists-mcp
+
+AssistsX 节点分析服务的 MCP Server：通过 HTTP 连接 `assistsx_platform` 局域网节点服务，为 Cursor Agent 编写 `assistsx-js` 自动化提供页面节点信息。
+
+默认以 **slim / 查询 / 摘要** 降低回灌上下文的 token；完整树可落盘后再按需读取。
+
+## 前置条件
+
+1. 手机安装并打开 **AssistsX**，开启无障碍服务  
+2. 设置中开启 **节点分析服务**（默认端口 `8888`）  
+3. 电脑与手机同一局域网，记下地址，例如 `http://192.168.1.10:8888`
+
+## 安装
+
+```bash
+cd assists-mcp
+npm install
+npm run build
+```
+
+```bash
+ASSISTS_NODE_SERVICE_URL=http://192.168.1.10:8888 npm run dev
+```
+
+## 环境变量
+
+| 变量 | 说明 | 默认值 |
+|------|------|--------|
+| `ASSISTS_NODE_SERVICE_URL` | 节点服务根地址 | `http://127.0.0.1:8888` |
+
+工具参数 `baseUrl` 可临时覆盖。
+
+## Cursor MCP 配置示例
+
+```json
+{
+  "mcpServers": {
+    "assists": {
+      "command": "node",
+      "args": ["/绝对路径/assists-mcp/dist/index.js"],
+      "env": {
+        "ASSISTS_NODE_SERVICE_URL": "http://192.168.1.10:8888"
+      }
+    }
+  }
+}
+```
+
+## 推荐调用顺序（省 token）
+
+1. **`get_page_summary`** — 先看包名、尺寸、样例文案/viewId/可点击节点  
+2. **`find_nodes`** — 按 text / viewId / className / des 精确查，写 `findById` / `findByTags`  
+3. **`get_subtree`** — 只需局部结构时，按 `path` 或 `viewId` 下钻  
+4. **`get_current_page_nodes`** — 需要整树时用默认 `mode=slim`；`raw` 慎用  
+5. **`save_page_nodes`** — 整树落到本地文件，对话里只留路径 + 摘要
+
+## 工具一览
+
+### `get_page_summary`
+
+低 token 摘要：`packageName`、屏幕宽高、节点计数、样例 texts / viewIds / clickable。
+
+| 参数 | 说明 |
+|------|------|
+| `sampleLimit` | 样例条数，默认 15 |
+| `scope` / `baseUrl` | 可选 |
+
+### `find_nodes`
+
+按条件查询，**不回整树**。至少提供：`viewId` | `text` | `des` | `className` | `clickableOnly`。
+
+| 参数 | 说明 |
+|------|------|
+| `match` | `contains`（默认）\| `equals` |
+| `limit` | 默认 30，最大 100 |
+
+返回：`path`、`viewId`、`text`、`className`、`centerX/Y` 等，便于生成 assistsx-js 选择器。
+
+### `get_subtree`
+
+按 `path`（如 `0/2/1`）或精确 `viewId` 取子树。
+
+| 参数 | 说明 |
+|------|------|
+| `maxDepth` | 默认 6 |
+| `mode` | `slim`（默认）\| `raw` |
+
+### `get_current_page_nodes`
+
+拉取当前页节点树。
+
+| 参数 | 说明 |
+|------|------|
+| `mode` | **`slim`（默认）**：剪掉空/不可见节点，只留自动化常用字段；`raw`：完整字段 |
+| `fields` | 仅 `raw` 时生效，字段与 node-view 导出一致 |
+
+`slim` 字段大致为：`text` / `des` / `hintText` / `viewId` / `className` / `packageName` / `centerX` / `centerY` / `isClickable` / `isScrollable` / `isSelected` / `children`。
+
+### `save_page_nodes`
+
+整树写入本地 JSON，工具响应只含 `filePath` + `summary`。
+
+| 参数 | 说明 |
+|------|------|
+| `mode` | 默认 `slim` |
+| `outputDir` | 默认系统临时目录 `assists-mcp-captures` |
+
+## 响应格式
+
+所有工具成功时返回：
+
+```json
+{
+  "screenWidth": 1080,
+  "screenHeight": 2400,
+  "...": "..."
+}
+```
+
+正文为**紧凑 JSON**（无缩进），进一步减少 token。
+
+## 调用链路
+
+与 ais-node-view 一致：
+
+1. `GET /api/data-paths?scope=...`  
+2. `GET /api/text?path=...`  
+3. `GET /api/image?path=...`（解析 PNG 宽高）
+
+## License
+
+MIT
