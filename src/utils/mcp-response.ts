@@ -67,3 +67,27 @@ export function errResult(err: unknown) {
     isError: true as const,
   }
 }
+
+/**
+ * 返回 PNG 图片 + 紧凑 JSON 元数据（供 Cursor 预览图并读结构化信息）
+ */
+export function okImageResult(
+  pngBytes: Uint8Array,
+  meta: Record<string, unknown>,
+) {
+  const base64 = Buffer.from(pngBytes).toString('base64')
+  return {
+    content: [
+      {
+        type: 'image' as const,
+        data: base64,
+        mimeType: 'image/png',
+      },
+      {
+        type: 'text' as const,
+        text: toToolText(meta),
+      },
+    ],
+    structuredContent: meta,
+  }
+}

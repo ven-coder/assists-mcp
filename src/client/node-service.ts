@@ -8,6 +8,11 @@ import type { NodeTree } from '../utils/node-fields.js'
 
 export const DEFAULT_NODE_SERVICE_URL = 'http://127.0.0.1:8888'
 
+/** 采集失败重试次数（含首次） */
+const CAPTURE_ATTEMPTS = 3
+/** 重试间隔基数（毫秒），指数退避 */
+const CAPTURE_RETRY_BASE_MS = 200
+
 export type NodeLookupScope = 'active_window' | 'all_windows'
 
 export type DataPaths = {
@@ -23,6 +28,11 @@ export type CaptureResult = {
   scope: string
 }
 
+export type CaptureWithImageResult = CaptureResult & {
+  /** 同一次 capture 的截图 PNG 原始字节 */
+  image: Uint8Array
+}
+
 function normalizeBaseUrl(baseUrl: string): string {
   return baseUrl.replace(/\/+$/, '')
 }
@@ -34,6 +44,36 @@ export function resolveBaseUrl(override?: string | null): string {
   const fromEnv = process.env.ASSISTS_NODE_SERVICE_URL?.trim()
   const raw = (override?.trim() || fromEnv || DEFAULT_NODE_SERVICE_URL).trim()
   return normalizeBaseUrl(raw)
+}
+
+/** 进程内串行锁：避免 Agent 并行调用时互相踩 capture 文件 */
+let captureChain: Promise<unknown> = Promise.resolve()
+
+async function withCaptureLock<T>(fn: () => Promise<T>): Promise<T> {
+  const prev = captureChain
+  let release!: () => void
+  captureChain = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await prev.catch(() => undefined)
+  try {
+    return await fn()
+  } finally {
+    release()
+  }
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+function isRetryableCaptureError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err)
+  return (
+    /HTTP 404\b/i.test(msg) ||
+    /not found/i.test(msg) ||
+    /No data available/i.test(msg)
+  )
 }
 
 async function fetchJson<T>(url: string): Promise<T> {
@@ -102,15 +142,26 @@ export async function fetchTextData(
 }
 
 /**
+ * GET /api/image?path= — 读取截图 PNG 字节
+ */
+export async function fetchImageBytes(
+  baseUrl: string,
+  path: string,
+): Promise<Uint8Array> {
+  const url = `${normalizeBaseUrl(baseUrl)}/api/image?path=${encodeURIComponent(path)}`
+  const buffer = await fetchBinary(url)
+  return new Uint8Array(buffer)
+}
+
+/**
  * GET /api/image?path= — 读取截图并解析宽高
  */
 export async function fetchImageSize(
   baseUrl: string,
   path: string,
 ): Promise<PngSize> {
-  const url = `${normalizeBaseUrl(baseUrl)}/api/image?path=${encodeURIComponent(path)}`
-  const buffer = await fetchBinary(url)
-  return readPngSize(buffer)
+  const bytes = await fetchImageBytes(baseUrl, path)
+  return readPngSize(bytes)
 }
 
 /**
@@ -120,6 +171,21 @@ export async function captureCurrentPage(
   baseUrl: string,
   scope: NodeLookupScope = 'active_window',
 ): Promise<CaptureResult> {
+  const withImage = await captureCurrentPageWithImage(baseUrl, scope)
+  return {
+    nodes: withImage.nodes,
+    screen: withImage.screen,
+    scope: withImage.scope,
+  }
+}
+
+/**
+ * 单次采集（不加锁、不重试）
+ */
+async function captureCurrentPageWithImageOnce(
+  baseUrl: string,
+  scope: NodeLookupScope,
+): Promise<CaptureWithImageResult> {
   const dataPaths = await fetchDataPaths(baseUrl, scope)
 
   if (!dataPaths.textPath || !dataPaths.imagePath) {
@@ -129,14 +195,42 @@ export async function captureCurrentPage(
     throw new Error(hint)
   }
 
-  const [nodes, screen] = await Promise.all([
-    fetchTextData(baseUrl, dataPaths.textPath),
-    fetchImageSize(baseUrl, dataPaths.imagePath),
-  ])
+  // 先读 text 再读 image，缩短并发窗口（仍由外层锁保证全局串行）
+  const nodes = await fetchTextData(baseUrl, dataPaths.textPath)
+  const image = await fetchImageBytes(baseUrl, dataPaths.imagePath)
+  const screen = readPngSize(image)
 
   return {
     nodes,
     screen,
     scope: dataPaths.scope || scope,
+    image,
   }
+}
+
+/**
+ * 完整采集：节点树 + 截图宽高 + PNG 字节（同一次 data-paths）
+ * 进程内串行 + 404/文件缺失时短重试，避免 Agent 并行工具踩文件
+ */
+export async function captureCurrentPageWithImage(
+  baseUrl: string,
+  scope: NodeLookupScope = 'active_window',
+): Promise<CaptureWithImageResult> {
+  return withCaptureLock(async () => {
+    let lastError: unknown
+    for (let attempt = 1; attempt <= CAPTURE_ATTEMPTS; attempt++) {
+      try {
+        return await captureCurrentPageWithImageOnce(baseUrl, scope)
+      } catch (err) {
+        lastError = err
+        if (attempt >= CAPTURE_ATTEMPTS || !isRetryableCaptureError(err)) {
+          throw err
+        }
+        await sleep(CAPTURE_RETRY_BASE_MS * attempt)
+      }
+    }
+    throw lastError instanceof Error
+      ? lastError
+      : new Error(String(lastError))
+  })
 }

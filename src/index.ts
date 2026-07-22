@@ -10,8 +10,10 @@ import { registerFindNodes } from './tools/find-nodes.js'
 import { registerGetPageSummary } from './tools/get-page-summary.js'
 import { registerGetSubtree } from './tools/get-subtree.js'
 import { registerSavePageNodes } from './tools/save-page-nodes.js'
+import { registerGetScreenScreenshot } from './tools/get-screen-screenshot.js'
+import { registerGetNodeScreenshot } from './tools/get-node-screenshot.js'
 
-const PACKAGE_VERSION = '0.2.0'
+const PACKAGE_VERSION = '0.3.1'
 
 async function main(): Promise<void> {
   const server = new McpServer({
@@ -24,6 +26,8 @@ async function main(): Promise<void> {
   registerGetSubtree(server)
   registerGetCurrentPageNodes(server)
   registerSavePageNodes(server)
+  registerGetScreenScreenshot(server)
+  registerGetNodeScreenshot(server)
 
   const transport = new StdioServerTransport()
   await server.connect(transport)
