@@ -7,6 +7,7 @@
  */
 
 import { spawn } from 'node:child_process'
+import { mkdir } from 'node:fs/promises'
 import path from 'node:path'
 import { z } from 'zod'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
@@ -157,6 +158,8 @@ async function runScaffold(options: {
 
   if (location === 'here') {
     const cwd = targetPath
+    // --here 要求工作目录已存在
+    await mkdir(cwd, { recursive: true })
     const args = localBin
       ? [localBin, '--here']
       : ['--yes', CREATE_PACKAGE, '--here']
@@ -170,9 +173,10 @@ async function runScaffold(options: {
     return { ...result, command, cwd, projectPath: cwd }
   }
 
-  // location=path：把绝对路径传给脚手架，cwd 取父目录
+  // location=path：把绝对路径传给脚手架；父目录必须先存在，否则 spawn cwd 会 ENOENT
   const projectPath = targetPath
   const cwd = path.dirname(projectPath)
+  await mkdir(cwd, { recursive: true })
   const args = localBin
     ? [localBin, projectPath]
     : ['--yes', CREATE_PACKAGE, projectPath]
