@@ -22,7 +22,8 @@ export const baseUrlSchema = z
   .optional()
   .describe(
     'Override node service base URL, e.g. http://192.168.1.10:8888. ' +
-      'Defaults to ASSISTS_NODE_SERVICE_URL or http://127.0.0.1:8888.',
+      'Defaults to the connected device from connect_device, then ASSISTS_NODE_SERVICE_URL, ' +
+      'then http://127.0.0.1:8888 (adb reverse).',
   )
 
 export const modeSchema = z

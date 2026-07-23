@@ -1,7 +1,7 @@
 {
   "name": "assists-mcp",
-  "version": "0.4.0",
-  "description": "MCP server for AssistsX node analysis service — fetch current page accessibility node JSON",
+  "version": "0.5.1",
+  "description": "MCP server for AssistsX — auto-discover companion devices and fetch accessibility node JSON",
   "type": "module",
   "license": "MIT",
   "engines": {
@@ -28,12 +28,15 @@
   ],
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.29.0",
+    "bonjour-service": "^1.4.3",
     "pngjs": "^7.0.0",
+    "ws": "^8.21.1",
     "zod": "^3.25.0"
   },
   "devDependencies": {
     "@types/node": "^22.15.0",
     "@types/pngjs": "^6.0.5",
+    "@types/ws": "^8.18.1",
     "tsx": "^4.19.0",
     "typescript": "^5.8.0"
   }

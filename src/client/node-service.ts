@@ -5,6 +5,7 @@
 
 import { readPngSize, type PngSize } from '../utils/png-size.js'
 import type { NodeTree } from '../utils/node-fields.js'
+import { connectionManager } from '../connection/connection-manager.js'
 
 export const DEFAULT_NODE_SERVICE_URL = 'http://127.0.0.1:8888'
 
@@ -38,11 +39,19 @@ function normalizeBaseUrl(baseUrl: string): string {
 }
 
 /**
- * 解析服务根地址：优先参数，其次环境变量，最后默认本机 8888
+ * 解析服务根地址：
+ * 工具 baseUrl → ConnectionManager 已连接设备 → 环境变量 → 默认本机 8888
  */
 export function resolveBaseUrl(override?: string | null): string {
+  if (override?.trim()) {
+    return normalizeBaseUrl(override.trim())
+  }
+  const fromManager = connectionManager.resolveConnectedBaseUrl()
+  if (fromManager) {
+    return fromManager
+  }
   const fromEnv = process.env.ASSISTS_NODE_SERVICE_URL?.trim()
-  const raw = (override?.trim() || fromEnv || DEFAULT_NODE_SERVICE_URL).trim()
+  const raw = (fromEnv || DEFAULT_NODE_SERVICE_URL).trim()
   return normalizeBaseUrl(raw)
 }
 
