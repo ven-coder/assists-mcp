@@ -27,6 +27,7 @@ ASSISTS_NODE_SERVICE_URL=http://192.168.1.10:8888 npm run dev
 | 变量 | 说明 | 默认值 |
 |------|------|--------|
 | `ASSISTS_NODE_SERVICE_URL` | 节点服务根地址 | `http://127.0.0.1:8888` |
+| `CREATE_ASSISTSX_VUE_BIN` | 可选，本地 `create-assistsx-vue` 的 `cli.mjs` 绝对路径；设置后不再走 `npx` | （未设置则用 `npx create-assistsx-vue@latest`） |
 
 工具参数 `baseUrl` 可临时覆盖。
 
@@ -132,6 +133,33 @@ ASSISTS_NODE_SERVICE_URL=http://192.168.1.10:8888 npm run dev
 |------|------|
 | `mode` | 默认 `slim` |
 | `outputDir` | 默认系统临时目录 `assists-mcp-captures` |
+
+### `create_assistsx_vue`
+
+用官方脚手架创建 **Vue 3 + Vite + TypeScript** AssistsX 项目（`create-assistsx-vue`）。
+
+**调用约定：**
+
+1. 若用户未说明创建位置，先**不传** `location` 调用本工具，会返回选择题（`needsUserChoice`）
+2. 把选项展示给用户，确认后再带 `location` + 绝对路径 `targetPath` 调用一次完成创建
+
+| 参数 | 说明 |
+|------|------|
+| `location` | `here`：在已有目录初始化（`--here`）；`path`：在指定路径新建项目目录。省略则返回选择题 |
+| `targetPath` | **绝对路径**。`here` 时为要初始化的目录；`path` 时为新建项目目录（含文件夹名） |
+| `skipInstall` | 为 `true` 时传 `--skip-install`，只拷模板不装依赖 |
+
+对应命令：
+
+```bash
+# location=here
+npx create-assistsx-vue@latest --here
+
+# location=path
+npx create-assistsx-vue@latest /absolute/path/to/my-app
+```
+
+本地联调可设置 `CREATE_ASSISTSX_VUE_BIN` 指向 `create-assistsx-vue/bin/cli.mjs`。
 
 ## 响应格式
 

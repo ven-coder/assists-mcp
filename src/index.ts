@@ -12,8 +12,9 @@ import { registerGetSubtree } from './tools/get-subtree.js'
 import { registerSavePageNodes } from './tools/save-page-nodes.js'
 import { registerGetScreenScreenshot } from './tools/get-screen-screenshot.js'
 import { registerGetNodeScreenshot } from './tools/get-node-screenshot.js'
+import { registerCreateAssistsxVue } from './tools/create-assistsx-vue.js'
 
-const PACKAGE_VERSION = '0.3.1'
+const PACKAGE_VERSION = '0.4.0'
 
 async function main(): Promise<void> {
   const server = new McpServer({
@@ -28,6 +29,7 @@ async function main(): Promise<void> {
   registerSavePageNodes(server)
   registerGetScreenScreenshot(server)
   registerGetNodeScreenshot(server)
+  registerCreateAssistsxVue(server)
 
   const transport = new StdioServerTransport()
   await server.connect(transport)
