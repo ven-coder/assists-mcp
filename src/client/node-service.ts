@@ -200,6 +200,60 @@ export async function executeJs(
   return parsed
 }
 
+export type FetchPluginLogsRequest = {
+  packageName?: string
+  fileName?: string
+  maxChars?: number
+}
+
+export type PluginLogListItem = {
+  packageName: string
+  fileName: string
+  exists: boolean
+  length: number
+}
+
+export type PluginLogsListResponse = {
+  runningPackageName: string | null
+  plugins: PluginLogListItem[]
+}
+
+export type PluginLogsReadResponse = {
+  packageName: string
+  fileName: string
+  path: string
+  exists: boolean
+  length: number
+  truncated: boolean
+  text: string
+}
+
+export type PluginLogsResponse = PluginLogsListResponse | PluginLogsReadResponse
+
+/**
+ * GET /api/mcp/plugin-logs — 列出或读取插件日志
+ * 省略 packageName 时返回列表；指定则返回该插件日志文本
+ */
+export async function fetchPluginLogs(
+  baseUrl: string,
+  request: FetchPluginLogsRequest = {},
+): Promise<PluginLogsResponse> {
+  const params = new URLSearchParams()
+  if (request.packageName?.trim()) {
+    params.set('packageName', request.packageName.trim())
+  }
+  if (request.fileName?.trim()) {
+    params.set('fileName', request.fileName.trim())
+  }
+  if (request.maxChars != null && Number.isFinite(request.maxChars)) {
+    params.set('maxChars', String(Math.floor(request.maxChars)))
+  }
+  const qs = params.toString()
+  const url =
+    `${normalizeBaseUrl(baseUrl)}/api/mcp/plugin-logs` + (qs ? `?${qs}` : '')
+  return fetchJson<PluginLogsResponse>(url)
+}
+
 /**
  * GET /api/data-paths — 触发截图并写出节点 JSON，返回设备侧路径
  */

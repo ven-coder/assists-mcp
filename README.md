@@ -129,6 +129,19 @@ adb reverse tcp:8888 tcp:8888
 
 需要手机设置开启 **允许远程执行 JS**。
 
+### `get_plugin_logs`
+
+列出或读取已连接设备上的插件运行日志（`files/log-{packageName}/default.txt`）。
+
+| 参数 | 说明 |
+|------|------|
+| `packageName` | 可选。省略则返回可用插件列表与当前运行中插件；指定则读取该插件日志全文 |
+| `fileName` | 可选，日志基础名（不含 `.txt`），默认 `default` |
+| `maxChars` | 可选，截断长度（保留文件头部） |
+| `baseUrl` | 可选，覆盖当前连接地址 |
+
+需要 Companion 服务在跑（节点分析 / MCP 可发现 / MCP 远程 JS 任一开启即可）。
+
 ## 调用链路
 
 与 ais-node-view 一致：
@@ -146,6 +159,10 @@ adb reverse tcp:8888 tcp:8888
 远程执行：
 
 1. `POST /api/mcp/js-run`（Body：`{ code, timeoutMs?, autoClose? }`）
+
+插件日志：
+
+1. `GET /api/mcp/plugin-logs`（Query：`packageName?`、`fileName?`、`maxChars?`）
 
 ## License
 

@@ -19,6 +19,7 @@ import { registerConnectDevice } from './tools/connect-device.js'
 import { registerGetConnectionStatus } from './tools/get-connection-status.js'
 import { registerDisconnectDevice } from './tools/disconnect-device.js'
 import { registerExecuteJs } from './tools/execute-js.js'
+import { registerGetPluginLogs } from './tools/get-plugin-logs.js'
 
 const PACKAGE_VERSION = '0.6.0'
 
@@ -41,6 +42,7 @@ async function main(): Promise<void> {
   registerGetScreenScreenshot(server)
   registerGetNodeScreenshot(server)
   registerExecuteJs(server)
+  registerGetPluginLogs(server)
   registerCreateAssistsxVue(server)
 
   // 启动时尝试自动连接上次设备（失败则保持 disconnected，等 Agent 触发扫描）
