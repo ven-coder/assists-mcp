@@ -1,6 +1,6 @@
 {
   "name": "assists-mcp",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "description": "MCP server for AssistsX — auto-discover companion devices and fetch accessibility node JSON",
   "type": "module",
   "license": "MIT",

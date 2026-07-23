@@ -128,6 +128,78 @@ async function fetchBinary(url: string): Promise<ArrayBuffer> {
   return await response.arrayBuffer()
 }
 
+export type ExecuteJsRequest = {
+  code: string
+  timeoutMs?: number
+  autoClose?: boolean
+}
+
+export type ExecuteJsResponse = {
+  ok: boolean
+  result?: unknown
+  error?: string
+  code?: string
+}
+
+/**
+ * POST /api/mcp/js-run — 在设备浮窗 Runner 中执行 JS
+ */
+export async function executeJs(
+  baseUrl: string,
+  request: ExecuteJsRequest,
+): Promise<ExecuteJsResponse> {
+  const url = `${normalizeBaseUrl(baseUrl)}/api/mcp/js-run`
+
+  let response: Response
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        code: request.code,
+        timeoutMs: request.timeoutMs,
+        autoClose: request.autoClose,
+      }),
+    })
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err)
+    throw new Error(
+      `Failed to reach node service at ${url}. ` +
+        `Ensure AssistsX Companion is running and MCP JS run is enabled. (${msg})`,
+    )
+  }
+
+  const bodyText = await response.text().catch(() => '')
+  let parsed: ExecuteJsResponse | null = null
+  if (bodyText) {
+    try {
+      parsed = JSON.parse(bodyText) as ExecuteJsResponse
+    } catch {
+      parsed = null
+    }
+  }
+
+  if (!response.ok) {
+    const message =
+      (parsed && typeof parsed === 'object' && 'message' in parsed
+        ? String((parsed as { message?: string }).message)
+        : '') ||
+      parsed?.error ||
+      bodyText ||
+      response.statusText
+    throw new Error(`Node service HTTP ${response.status} for ${url}: ${message}`)
+  }
+
+  if (!parsed || typeof parsed.ok !== 'boolean') {
+    throw new Error(
+      `Unexpected js-run response from ${url}${bodyText ? `: ${bodyText}` : ''}`,
+    )
+  }
+  return parsed
+}
+
 /**
  * GET /api/data-paths — 触发截图并写出节点 JSON，返回设备侧路径
  */

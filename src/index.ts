@@ -18,8 +18,9 @@ import { registerScanDevices } from './tools/scan-devices.js'
 import { registerConnectDevice } from './tools/connect-device.js'
 import { registerGetConnectionStatus } from './tools/get-connection-status.js'
 import { registerDisconnectDevice } from './tools/disconnect-device.js'
+import { registerExecuteJs } from './tools/execute-js.js'
 
-const PACKAGE_VERSION = '0.5.1'
+const PACKAGE_VERSION = '0.6.0'
 
 async function main(): Promise<void> {
   const server = new McpServer({
@@ -39,6 +40,7 @@ async function main(): Promise<void> {
   registerSavePageNodes(server)
   registerGetScreenScreenshot(server)
   registerGetNodeScreenshot(server)
+  registerExecuteJs(server)
   registerCreateAssistsxVue(server)
 
   // 启动时尝试自动连接上次设备（失败则保持 disconnected，等 Agent 触发扫描）

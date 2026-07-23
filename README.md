@@ -9,8 +9,9 @@ AssistsX Companion 的 MCP Server：自动发现并连接局域网中的 `assist
 1. 手机安装并打开 **AssistsX**，开启无障碍服务  
 2. 设置中打开 **节点分析服务**（局域网 Companion HTTP `:8888`，供浏览器/节点 API）  
 3. 设置中打开 **MCP → 允许被发现**（mDNS + `/api/mcp/info`，供 assists-mcp 扫描；可与节点分析分开开关）  
-4. 电脑与手机同一局域网（或使用下方 adb reverse）  
-5. Cursor 已配置并启动本 MCP（**无需再写死手机 IP**）
+4. （可选）设置中打开 **MCP → 允许远程执行 JS**，供 `execute_js` 使用  
+5. 电脑与手机同一局域网（或使用下方 adb reverse）  
+6. Cursor 已配置并启动本 MCP（**无需再写死手机 IP**）
 
 ## 安装
 
@@ -115,6 +116,19 @@ adb reverse tcp:8888 tcp:8888
 
 用官方脚手架创建 Vue 3 + Vite + TypeScript AssistsX 项目。
 
+### `execute_js`
+
+在已连接设备上打开浮窗 Runner，执行下发的 JavaScript（注入 `AssistsX` / `AssistsXAsync` / `Step` / `Node`）。
+
+| 参数 | 说明 |
+|------|------|
+| `code` | 要执行的 JS（可用 `return` 返回可 JSON 序列化的结果） |
+| `timeoutMs` | 超时毫秒，默认 30000，最大 120000 |
+| `autoClose` | 执行结束后是否自动关闭浮窗，默认 `true` |
+| `baseUrl` | 可选，覆盖当前连接地址 |
+
+需要手机设置开启 **允许远程执行 JS**。
+
 ## 调用链路
 
 与 ais-node-view 一致：
@@ -125,9 +139,13 @@ adb reverse tcp:8888 tcp:8888
 
 发现与状态：
 
-1. `GET /api/mcp/info`  
+1. `GET /api/mcp/info`（含 `jsRunEnabled`）  
 2. WebSocket `ws://host:8888/ws/mcp`（MCP → 手机推送连接状态）  
 3. mDNS 服务类型：`_assists-mcp._tcp`
+
+远程执行：
+
+1. `POST /api/mcp/js-run`（Body：`{ code, timeoutMs?, autoClose? }`）
 
 ## License
 
