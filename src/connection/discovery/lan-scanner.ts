@@ -7,8 +7,10 @@ import { probeDevice } from '../mcp-info.js'
 import { MCP_DEFAULT_PORT, type DeviceInfo } from '../types.js'
 import type { DiscoveryProvider } from './types.js'
 
-const CONCURRENCY = 32
+const CONCURRENCY = 64
 const DEFAULT_PORT = MCP_DEFAULT_PORT
+/** 扫网探活用短超时，避免整段 254 主机被长超时拖死 */
+const HTTP_PROBE_TIMEOUT_MS = 500
 
 function listSubnetPrefixes(): string[] {
   const prefixes = new Set<string>()
@@ -71,7 +73,8 @@ export class LanHttpDiscovery implements DiscoveryProvider {
     return mapPool(
       hosts,
       CONCURRENCY,
-      async (host) => probeDevice(host, DEFAULT_PORT, 'http', signal),
+      async (host) =>
+        probeDevice(host, DEFAULT_PORT, 'http', signal, HTTP_PROBE_TIMEOUT_MS),
       signal,
     )
   }

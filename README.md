@@ -28,7 +28,7 @@ npm run dev
 
 1. 手机打开 **MCP → 允许被发现**（建议同时开启 **节点分析服务**，便于保活与本地排障）  
 2. 在 Cursor 中用自然语言，例如：「扫描手机」「连接 AssistsX」  
-3. Agent 会调用 `scan_devices`（**mDNS 优先，失败则 HTTP 扫网**）  
+3. Agent 会调用 `scan_devices`（**mDNS 与 HTTP 多线程全网扫描并行**，全部结束后合并返回，不提前结束）  
 4. 若发现多台设备，Agent 会列出供你选择，再调用 `connect_device`  
 5. 连接成功后会写入 `~/.assists-mcp/last-device.json`；下次 MCP 启动会优先自动重连。  
 断线后（含手机关闭 MCP「允许被发现」）会以 **1 秒间隔无限重试**；此时 `get_connection_status` 返回 **reconnecting（重连中）**，不会仍显示已连接。主动 `disconnect_device` 或重新扫描/连接时停止重试。

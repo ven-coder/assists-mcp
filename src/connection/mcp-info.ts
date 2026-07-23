@@ -28,10 +28,11 @@ export function isMcpDiscoverableOff(err: unknown): boolean {
 export async function fetchMcpInfo(
   baseUrl: string,
   signal?: AbortSignal,
+  timeoutMs: number = INFO_TIMEOUT_MS,
 ): Promise<McpInfoResponse> {
   const url = `${normalizeBaseUrl(baseUrl)}${MCP_INFO_PATH}`
   const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), INFO_TIMEOUT_MS)
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
   const onAbort = () => controller.abort()
   signal?.addEventListener('abort', onAbort)
   try {
@@ -58,10 +59,11 @@ export async function probeDevice(
   port: number,
   discoverySource: DiscoverySource,
   signal?: AbortSignal,
+  timeoutMs?: number,
 ): Promise<DeviceInfo | null> {
   const baseUrl = buildBaseUrl(host, port)
   try {
-    const info = await fetchMcpInfo(baseUrl, signal)
+    const info = await fetchMcpInfo(baseUrl, signal, timeoutMs)
     return {
       deviceId: info.deviceId,
       deviceName: info.deviceName,

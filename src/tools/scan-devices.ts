@@ -13,7 +13,8 @@ export function registerScanDevices(server: McpServer): void {
     {
       title: 'Scan AssistsX devices',
       description:
-        'Scan the LAN for AssistsX companion devices (mDNS first, HTTP subnet scan fallback). ' +
+        'Scan the LAN for AssistsX companion devices. Runs mDNS and multi-threaded HTTP subnet ' +
+        'scan in parallel, waits for both to finish, then returns the merged device list. ' +
         'Use when the user asks to find/connect a phone. If multiple devices are returned, ' +
         'list them and ask the user which one to connect, then call connect_device.',
       inputSchema: {
