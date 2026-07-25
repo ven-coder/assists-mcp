@@ -6,6 +6,13 @@
 import { readPngSize, type PngSize } from '../utils/png-size.js'
 import type { NodeTree } from '../utils/node-fields.js'
 import { connectionManager } from '../connection/connection-manager.js'
+import { isCloudMode } from '../config.js'
+import {
+  cloudCaptureCurrentPage,
+  cloudCaptureCurrentPageWithImage,
+  cloudExecuteJs,
+  cloudFetchPluginLogs,
+} from './cloud-node-service.js'
 
 export const DEFAULT_NODE_SERVICE_URL = 'http://127.0.0.1:8888'
 
@@ -43,6 +50,14 @@ function normalizeBaseUrl(baseUrl: string): string {
  * 工具 baseUrl → ConnectionManager 已连接设备 → 环境变量 → 默认本机 8888
  */
 export function resolveBaseUrl(override?: string | null): string {
+  if (isCloudMode()) {
+    if (override?.trim()) {
+      throw new Error(
+        'baseUrl override is not supported in cloud mode. Use connect_device to select the active cloud device.',
+      )
+    }
+    return 'cloud://relay'
+  }
   if (override?.trim()) {
     return normalizeBaseUrl(override.trim())
   }
@@ -148,6 +163,9 @@ export async function executeJs(
   baseUrl: string,
   request: ExecuteJsRequest,
 ): Promise<ExecuteJsResponse> {
+  if (isCloudMode()) {
+    return cloudExecuteJs(request)
+  }
   const url = `${normalizeBaseUrl(baseUrl)}/api/mcp/js-run`
 
   let response: Response
@@ -238,6 +256,9 @@ export async function fetchPluginLogs(
   baseUrl: string,
   request: FetchPluginLogsRequest = {},
 ): Promise<PluginLogsResponse> {
+  if (isCloudMode()) {
+    return cloudFetchPluginLogs(request)
+  }
   const params = new URLSearchParams()
   if (request.packageName?.trim()) {
     params.set('packageName', request.packageName.trim())
@@ -306,6 +327,9 @@ export async function captureCurrentPage(
   baseUrl: string,
   scope: NodeLookupScope = 'active_window',
 ): Promise<CaptureResult> {
+  if (isCloudMode()) {
+    return cloudCaptureCurrentPage(scope)
+  }
   const withImage = await captureCurrentPageWithImage(baseUrl, scope)
   return {
     nodes: withImage.nodes,
@@ -351,6 +375,9 @@ export async function captureCurrentPageWithImage(
   baseUrl: string,
   scope: NodeLookupScope = 'active_window',
 ): Promise<CaptureWithImageResult> {
+  if (isCloudMode()) {
+    return cloudCaptureCurrentPageWithImage(scope)
+  }
   return withCaptureLock(async () => {
     let lastError: unknown
     for (let attempt = 1; attempt <= CAPTURE_ATTEMPTS; attempt++) {

@@ -1,0 +1,175 @@
+/**
+ * assists-server HTTP 客户端：Bearer 鉴权，401 时 refresh
+ */
+
+import { getAssistsServerUrl } from '../config.js'
+import {
+  clearCredentials,
+  loadCredentials,
+  saveCredentials,
+} from './auth-store.js'
+
+export type ServerEnvelope<T> = {
+  success: boolean
+  data?: T
+  message?: string
+  code?: string
+  error?: string
+}
+
+type SoybeanEnvelope<T> = {
+  code: string
+  msg: string
+  data: T | null
+}
+
+const SESSION_REPLACED = 'SESSION_REPLACED'
+const SUBSCRIPTION_EXPIRED = 'SUBSCRIPTION_EXPIRED'
+
+let refreshChain: Promise<unknown> = Promise.resolve(null)
+
+function normalizeBaseUrl(baseUrl?: string): string {
+  return (baseUrl ?? getAssistsServerUrl()).replace(/\/+$/, '')
+}
+
+async function refreshAccessToken(refreshToken: string): Promise<{
+  accessToken: string
+  refreshToken: string
+}> {
+  const url = `${normalizeBaseUrl()}/auth/refreshToken`
+  let response: Response
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refreshToken }),
+    })
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err)
+    throw new Error(`Failed to reach assists-server at ${url}: ${msg}`)
+  }
+
+  const body = (await response.json().catch(() => null)) as SoybeanEnvelope<{
+    token: string
+    refreshToken: string
+  }> | null
+
+  if (!body || body.code !== '0000' || !body.data?.token || !body.data.refreshToken) {
+    await clearCredentials()
+    throw new Error(
+      body?.msg ||
+        'Session expired. Run auth_login to sign in again.',
+    )
+  }
+
+  await saveCredentials(body.data.token, body.data.refreshToken)
+  return {
+    accessToken: body.data.token,
+    refreshToken: body.data.refreshToken,
+  }
+}
+
+async function getAccessToken(): Promise<string | null> {
+  const creds = await loadCredentials()
+  return creds?.accessToken ?? null
+}
+
+async function refreshOnce(): Promise<string | null> {
+  const prev = refreshChain
+  let release!: () => void
+  refreshChain = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await prev.catch(() => undefined)
+  try {
+    const creds = await loadCredentials()
+    if (!creds?.refreshToken) {
+      return null
+    }
+    const next = await refreshAccessToken(creds.refreshToken)
+    return next.accessToken
+  } finally {
+    release()
+  }
+}
+
+function shouldRetryAuth(status: number): boolean {
+  return status === 401
+}
+
+export type ServerRequestInit = Omit<RequestInit, 'headers'> & {
+  headers?: Record<string, string>
+  /** 跳过 Bearer（如 device code 创建） */
+  skipAuth?: boolean
+  /** 401 时不尝试 refresh */
+  noRefresh?: boolean
+}
+
+/**
+ * 带 Bearer 的 fetch；401 SESSION_REPLACED / expired 时自动 refresh 并重试一次
+ */
+export async function serverFetch(
+  path: string,
+  init: ServerRequestInit = {},
+): Promise<Response> {
+  const url = path.startsWith('http')
+    ? path
+    : `${normalizeBaseUrl()}${path.startsWith('/') ? path : `/${path}`}`
+
+  const doFetch = async (token: string | null): Promise<Response> => {
+    const headers: Record<string, string> = {
+      ...(init.headers ?? {}),
+    }
+    if (!init.skipAuth && token) {
+      headers.Authorization = `Bearer ${token}`
+    }
+    return fetch(url, { ...init, headers })
+  }
+
+  let token = init.skipAuth ? null : await getAccessToken()
+  let response = await doFetch(token)
+
+  if (!init.skipAuth && !init.noRefresh && shouldRetryAuth(response.status)) {
+    const refreshed = await refreshOnce()
+    if (refreshed) {
+      token = refreshed
+      response = await doFetch(token)
+    }
+  }
+
+  return response
+}
+
+export async function serverFetchJson<T>(
+  path: string,
+  init: ServerRequestInit = {},
+): Promise<T> {
+  const response = await serverFetch(path, init)
+  const bodyText = await response.text().catch(() => '')
+  let parsed: ServerEnvelope<T> | null = null
+  if (bodyText) {
+    try {
+      parsed = JSON.parse(bodyText) as ServerEnvelope<T>
+    } catch {
+      parsed = null
+    }
+  }
+
+  if (!response.ok || !parsed?.success) {
+    const message =
+      parsed?.message ||
+      parsed?.error ||
+      bodyText ||
+      response.statusText ||
+      `HTTP ${response.status}`
+    const code = parsed?.code ? ` (${parsed.code})` : ''
+    if (parsed?.code === SUBSCRIPTION_EXPIRED) {
+      throw new Error(`Subscription expired${code}. Renew your plan to use cloud relay.`)
+    }
+    throw new Error(`${message}${code}`)
+  }
+
+  return parsed.data as T
+}
+
+export { SESSION_REPLACED, SUBSCRIPTION_EXPIRED }

@@ -11,6 +11,7 @@ import { mkdir } from 'node:fs/promises'
 import path from 'node:path'
 import { z } from 'zod'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import { isHttpTransport } from '../config.js'
 import { errResult, okResult } from '../utils/mcp-response.js'
 
 const CREATE_PACKAGE = 'create-assistsx-vue@latest'
@@ -226,6 +227,15 @@ export function registerCreateAssistsxVue(server: McpServer): void {
     },
     async (args: CreateAssistsxVueArgs) => {
       try {
+        if (isHttpTransport()) {
+          return errResult(
+            new Error(
+              'create_assistsx_vue is disabled when ASSISTS_MCP_TRANSPORT=http (public/remote MCP). ' +
+                'Run assists-mcp locally with stdio transport to scaffold projects on disk.',
+            ),
+          )
+        }
+
         const location = args.location
         if (!location) {
           return okResult(needsLocationChoice())

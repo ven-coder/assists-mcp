@@ -1,6 +1,6 @@
 {
   "name": "assists-mcp",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "MCP server for AssistsX — auto-discover companion devices and fetch accessibility node JSON",
   "type": "module",
   "license": "MIT",
@@ -29,6 +29,7 @@
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.29.0",
     "bonjour-service": "^1.4.3",
+    "dotenv": "^17.4.2",
     "pngjs": "^7.0.0",
     "ws": "^8.21.1",
     "zod": "^3.25.0"

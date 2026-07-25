@@ -45,14 +45,95 @@ npm run dev
 | `get_connection_status` | 查看当前连接状态 |
 | `disconnect_device` | 断开；可选 `clearSaved` 清除上次设备 |
 
-## 环境变量（可选兜底）
+## 环境变量
+
+启动时会自动加载项目根目录 `.env` / `.env.local`（**不覆盖**已存在的环境变量，故命令行或 Cursor `mcp.json` 的 `env` 优先级更高）。可复制 `.env.example` 为 `.env`。
 
 | 变量 | 说明 | 默认值 |
 |------|------|--------|
-| `ASSISTS_NODE_SERVICE_URL` | 手动指定节点服务根地址（跳过自动发现时） | （无；未连接时回退 `http://127.0.0.1:8888`） |
+| `ASSISTS_MCP_MODE` | 运行模式：`local`（局域网发现）或 `cloud`（经 assists-server 中继） | `local` |
+| `ASSISTS_SERVER_URL` | cloud 模式 assists-server 根地址 | `http://127.0.0.1:3001` |
+| `ASSISTS_MCP_TRANSPORT` | MCP 传输：`stdio`（Cursor 本地）或 `http`（公网托管） | `stdio` |
+| `ASSISTS_MCP_HTTP_PORT` | `TRANSPORT=http` 时监听端口 | `3100` |
+| `ASSISTS_MCP_CLIENT` | 授权完成后引导跳回的宿主：`cursor` / `opencode` / `claude`（CLI） / `claude-desktop`（写入授权页 `?client=`） | （无；也可由 `auth_login` 参数或环境推断） |
+| `ASSISTS_NODE_SERVICE_URL` | local 模式手动指定节点服务根地址（跳过自动发现时） | （无；未连接时回退 `http://127.0.0.1:8888`） |
 | `CREATE_ASSISTSX_VUE_BIN` | 本地 `create-assistsx-vue` 的 `cli.mjs` 绝对路径 | （未设置则用 `npx`） |
 
-地址解析优先级：工具参数 `baseUrl` → 当前已连接设备 → `ASSISTS_NODE_SERVICE_URL` → `http://127.0.0.1:8888`。
+地址解析优先级（local）：工具参数 `baseUrl` → 当前已连接设备 → `ASSISTS_NODE_SERVICE_URL` → `http://127.0.0.1:8888`。
+
+cloud 模式忽略 `baseUrl`；节点/截图/JS/日志经 `POST /api/mcp/relay` 转发至已激活的在线设备。
+
+## 本地双模式联调
+
+### local（默认）
+
+与原先一致：手机开 MCP「允许被发现」+ 节点分析，Cursor 通过 stdio 启动 assists-mcp，Agent 调用 `scan_devices` → `connect_device` → 节点工具。
+
+### cloud
+
+1. 启动 assists-server（默认 `http://127.0.0.1:3001`）
+2. 手机 AssistsX 登录同一账号并保持在线（平台 WebSocket）
+3. Cursor MCP 配置 `ASSISTS_MCP_MODE=cloud`（见下方示例）
+4. Agent 调用 `auth_login` → 浏览器批准 user code → `scan_devices`（云端设备列表）→ `connect_device`（激活设备）→ 节点工具经 relay
+
+cloud 鉴权工具：
+
+| 工具 | 说明 |
+|------|------|
+| `auth_status` | 查看登录与订阅状态 |
+| `auth_login` | 设备码登录并写入 `~/.assists-mcp/credentials.json` |
+| `auth_logout` | 清除凭证 |
+
+Relay 映射（与 local capture 对齐）：`get_data_paths` → `get_text` / `get_image`；`js_run`；`plugin_logs`。
+
+`ASSISTS_MCP_TRANSPORT=http` 时 `create_assistsx_vue` 禁用写盘（公网 MCP 不应在服务器上脚手架）。
+
+## Cursor MCP 配置示例
+
+**local + stdio（默认）**
+
+```json
+{
+  "mcpServers": {
+    "assists": {
+      "command": "node",
+      "args": ["/绝对路径/assists-mcp/dist/index.js"],
+      "env": {
+        "ASSISTS_MCP_MODE": "local"
+      }
+    }
+  }
+}
+```
+
+**cloud + stdio（联调 assists-server）**
+
+```json
+{
+  "mcpServers": {
+    "assists-cloud": {
+      "command": "node",
+      "args": ["/绝对路径/assists-mcp/dist/index.js"],
+      "env": {
+        "ASSISTS_MCP_MODE": "cloud",
+        "ASSISTS_SERVER_URL": "http://127.0.0.1:3001"
+      }
+    }
+  }
+}
+```
+
+**cloud + HTTP（公网托管 MCP 进程）**
+
+在项目根配置 `.env`（见 `.env.example`），然后：
+
+```bash
+npm start
+```
+
+也可用命令行临时覆盖，例如：`ASSISTS_SERVER_URL=https://your-server npm start`。
+
+Cursor 侧按 MCP Streamable HTTP 客户端配置连接 `http://host:3100/mcp`（具体字段依 Cursor 版本而定）。
 
 ### USB 调试（adb reverse）
 
@@ -63,21 +144,6 @@ adb reverse tcp:8888 tcp:8888
 ```
 
 保持手机 MCP 开启，电脑侧使用默认 `127.0.0.1:8888` 即可。
-
-## Cursor MCP 配置示例
-
-```json
-{
-  "mcpServers": {
-    "assists": {
-      "command": "node",
-      "args": ["/绝对路径/assists-mcp/dist/index.js"]
-    }
-  }
-}
-```
-
-一般**不必**再配置 `ASSISTS_NODE_SERVICE_URL`。仅在自动发现不可用时再手动指定。
 
 ## 推荐调用顺序（省 token）
 
