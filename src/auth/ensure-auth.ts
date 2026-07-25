@@ -1,8 +1,7 @@
 /**
- * cloud 模式：确保已登录且订阅有效
+ * 确保已登录且订阅有效（云端中继）
  */
 
-import { isCloudMode } from '../config.js'
 import { loadCredentials } from './auth-store.js'
 import { serverFetchJson } from './server-client.js'
 
@@ -45,12 +44,8 @@ export async function fetchAuthStatus(): Promise<AuthStatus> {
   }
 }
 
-/** cloud 模式：仅要求已登录 */
+/** 仅要求已登录 */
 export async function ensureAuthenticated(): Promise<void> {
-  if (!isCloudMode()) {
-    return
-  }
-
   const status = await fetchAuthStatus()
   if (!status.authenticated) {
     throw new Error(
@@ -60,13 +55,9 @@ export async function ensureAuthenticated(): Promise<void> {
 }
 
 /**
- * cloud relay 工具调用前调用；local 模式直接返回
+ * 云端中继工具调用前：登录 + 有效订阅
  */
 export async function ensureAuthAndSubscription(): Promise<void> {
-  if (!isCloudMode()) {
-    return
-  }
-
   const status = await fetchAuthStatus()
   if (!status.authenticated) {
     throw new Error(

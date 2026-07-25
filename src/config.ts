@@ -1,8 +1,8 @@
 /**
  * assists-mcp 运行配置（环境变量）
+ * 仅支持经 assists-server 云端中继
  */
 
-export type AssistsMcpMode = 'local' | 'cloud'
 export type AssistsMcpTransport = 'stdio' | 'http'
 /** 授权完成后用于跳回的客户端标识 */
 export type AssistsMcpClient =
@@ -20,26 +20,9 @@ const KNOWN_CLIENTS: AssistsMcpClient[] = [
   'claude-desktop',
 ]
 
-function parseMode(raw: string | undefined): AssistsMcpMode {
-  const v = (raw ?? 'local').trim().toLowerCase()
-  return v === 'cloud' ? 'cloud' : 'local'
-}
-
 function parseTransport(raw: string | undefined): AssistsMcpTransport {
   const v = (raw ?? 'stdio').trim().toLowerCase()
   return v === 'http' ? 'http' : 'stdio'
-}
-
-export function getAssistsMcpMode(): AssistsMcpMode {
-  return parseMode(process.env.ASSISTS_MCP_MODE)
-}
-
-export function isCloudMode(): boolean {
-  return getAssistsMcpMode() === 'cloud'
-}
-
-export function isLocalMode(): boolean {
-  return !isCloudMode()
 }
 
 export function getAssistsServerUrl(): string {

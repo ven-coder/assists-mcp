@@ -1,5 +1,5 @@
 /**
- * cloud 模式节点采集：经 assists-server relay 对齐 local node-service capture 流程
+ * 节点采集：经 assists-server relay 转发至激活设备
  */
 
 import { readPngSize, type PngSize } from '../utils/png-size.js'

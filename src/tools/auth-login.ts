@@ -4,7 +4,7 @@
 
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
-import { getAssistsMcpMode, getAssistsServerUrl } from '../config.js'
+import { getAssistsServerUrl } from '../config.js'
 import { runDeviceLogin } from '../auth/device-login.js'
 import { errResult, okResult } from '../utils/mcp-response.js'
 
@@ -14,7 +14,7 @@ export function registerAuthLogin(server: McpServer): void {
     {
       title: 'Assists cloud login',
       description:
-        'Sign in to assists-server for cloud MCP mode using the device authorization flow. ' +
+        'Sign in to assists-server for MCP cloud relay using the device authorization flow. ' +
         'Opens a browser to approve the user code, then stores tokens in ~/.assists-mcp/credentials.json.',
       inputSchema: {
         openBrowser: z
@@ -33,13 +33,6 @@ export function registerAuthLogin(server: McpServer): void {
     },
     async (args) => {
       try {
-        const mode = getAssistsMcpMode()
-        if (mode !== 'cloud') {
-          throw new Error(
-            'auth_login is only available when ASSISTS_MCP_MODE=cloud.',
-          )
-        }
-
         const result = await runDeviceLogin({
           openBrowser: args.openBrowser !== false,
           client: args.client,
@@ -47,7 +40,7 @@ export function registerAuthLogin(server: McpServer): void {
 
         return okResult({
           ok: true,
-          mode,
+          mode: 'cloud',
           serverUrl: getAssistsServerUrl(),
           userCode: result.userCode,
           verificationUri: result.verificationUri,

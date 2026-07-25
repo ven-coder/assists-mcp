@@ -3,7 +3,6 @@
  */
 
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
-import { getAssistsMcpMode } from '../config.js'
 import { clearCredentials } from '../auth/auth-store.js'
 import { errResult, okResult } from '../utils/mcp-response.js'
 
@@ -19,16 +18,12 @@ export function registerAuthLogout(server: McpServer): void {
     },
     async () => {
       try {
-        const mode = getAssistsMcpMode()
         await clearCredentials()
         return okResult({
           ok: true,
-          mode,
+          mode: 'cloud',
           cleared: true,
-          message:
-            mode === 'cloud'
-              ? 'Signed out. Run auth_login before using cloud relay tools.'
-              : 'Stored cloud credentials cleared (local mode unaffected).',
+          message: 'Signed out. Run auth_login before using cloud relay tools.',
         })
       } catch (err) {
         return errResult(err)

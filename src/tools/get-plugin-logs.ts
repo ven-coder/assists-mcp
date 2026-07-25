@@ -50,7 +50,7 @@ export function registerGetPluginLogs(server: McpServer): void {
         'Without packageName: returns available plugins (from log-* dirs) and runningPackageName. ' +
         'With packageName: returns that plugin log text from ' +
         'files/log-{packageName}/{fileName}.txt. ' +
-        'Requires AssistsX Companion (node analysis / MCP discoverable / MCP JS run) running.',
+        'Requires AssistsX cloud MCP relay enabled on the phone (and JS run for execute_js).',
       inputSchema,
     },
     async (args: GetPluginLogsArgs) => {

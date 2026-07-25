@@ -21,9 +21,7 @@ export const baseUrlSchema = z
   .string()
   .optional()
   .describe(
-    'Override node service base URL, e.g. http://192.168.1.10:8888. ' +
-      'Defaults to the connected device from connect_device, then ASSISTS_NODE_SERVICE_URL, ' +
-      'then http://127.0.0.1:8888 (adb reverse).',
+    'Unsupported in cloud relay mode. Do not set; use connect_device to select the active device.',
   )
 
 export const modeSchema = z
