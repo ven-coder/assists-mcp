@@ -21,12 +21,16 @@ import { registerGetPluginLogs } from './tools/get-plugin-logs.js'
 import { registerAuthStatus } from './tools/auth-status.js'
 import { registerAuthLogin } from './tools/auth-login.js'
 import { registerAuthLogout } from './tools/auth-logout.js'
+import { instrumentToolCallLogging } from './utils/tool-call-logger.js'
 
 function createAssistsMcpServer(): McpServer {
   const server = new McpServer({
     name: 'assists-mcp',
     version: PACKAGE_VERSION,
   })
+
+  // 须在注册工具前拦截，统一上报调用记录
+  instrumentToolCallLogging(server)
 
   registerAuthStatus(server)
   registerAuthLogin(server)
