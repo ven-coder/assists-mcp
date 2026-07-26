@@ -12,8 +12,13 @@ import type {
   ExecuteJsRequest,
   ExecuteJsResponse,
   FetchPluginLogsRequest,
+  InstallLanPluginRequest,
+  InstallLanPluginResponse,
+  ListPluginsResponse,
   NodeLookupScope,
   PluginLogsResponse,
+  RunPluginRequest,
+  RunPluginResponse,
 } from './node-service.js'
 
 /** 采集失败重试次数（含首次） */
@@ -171,6 +176,27 @@ export async function cloudFetchPluginLogs(
     packageName: request.packageName,
     fileName: request.fileName,
     maxChars: request.maxChars,
+  })
+}
+
+export async function cloudInstallLanPlugin(
+  request: InstallLanPluginRequest,
+): Promise<InstallLanPluginResponse> {
+  return relayRpc<InstallLanPluginResponse>('plugin_install', {
+    url: request.url,
+  })
+}
+
+export async function cloudListPlugins(): Promise<ListPluginsResponse> {
+  return relayRpc<ListPluginsResponse>('plugin_list')
+}
+
+export async function cloudRunPlugin(
+  request: RunPluginRequest,
+): Promise<RunPluginResponse> {
+  return relayRpc<RunPluginResponse>('plugin_run', {
+    packageName: request.packageName,
+    url: request.url,
   })
 }
 

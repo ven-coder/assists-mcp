@@ -9,6 +9,9 @@ import {
   cloudCaptureCurrentPageWithImage,
   cloudExecuteJs,
   cloudFetchPluginLogs,
+  cloudInstallLanPlugin,
+  cloudListPlugins,
+  cloudRunPlugin,
 } from './cloud-node-service.js'
 
 export type NodeLookupScope = 'active_window' | 'all_windows'
@@ -104,6 +107,69 @@ export async function fetchPluginLogs(
   request: FetchPluginLogsRequest = {},
 ): Promise<PluginLogsResponse> {
   return cloudFetchPluginLogs(request)
+}
+
+export type InstalledPluginSummary = {
+  id?: string
+  name?: string
+  packageName?: string
+  versionName?: string
+  versionCode?: number
+  description?: string
+  path?: string
+  index?: string
+  indexInOverlay?: boolean
+  needScreenCapture?: boolean
+  icon?: string
+  remote?: boolean
+}
+
+export type InstallLanPluginRequest = {
+  url: string
+}
+
+export type InstallLanPluginResponse = {
+  ok: boolean
+  updated?: boolean
+  plugin?: InstalledPluginSummary
+  message?: string
+}
+
+export type ListPluginsResponse = {
+  ok: boolean
+  plugins: InstalledPluginSummary[]
+}
+
+export type RunPluginRequest = {
+  packageName?: string
+  url?: string
+}
+
+export type RunPluginResponse = {
+  ok: boolean
+  started?: boolean
+  mode?: string
+  plugin?: InstalledPluginSummary
+  message?: string
+}
+
+/** 经云端中继安装局域网插件配置 */
+export async function installLanPlugin(
+  request: InstallLanPluginRequest,
+): Promise<InstallLanPluginResponse> {
+  return cloudInstallLanPlugin(request)
+}
+
+/** 经云端中继列出已安装插件 */
+export async function listPlugins(): Promise<ListPluginsResponse> {
+  return cloudListPlugins()
+}
+
+/** 经云端中继运行已安装插件 */
+export async function runPlugin(
+  request: RunPluginRequest,
+): Promise<RunPluginResponse> {
+  return cloudRunPlugin(request)
 }
 
 /**

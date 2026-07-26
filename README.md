@@ -57,7 +57,7 @@ npm run dev
 
 节点/截图/JS/日志一律经 `POST /api/mcp/relay` 转发至已激活的在线设备。不支持局域网发现与 `ASSISTS_NODE_SERVICE_URL`。
 
-Relay 映射：`get_data_paths` → `get_text` / `get_image`；`js_run`；`plugin_logs`。
+Relay 映射：`get_data_paths` → `get_text` / `get_image`；`js_run`；`plugin_logs`；`plugin_install`；`plugin_list`；`plugin_run`。
 
 `ASSISTS_MCP_TRANSPORT=http` 时 `create_assistsx_vue` 禁用写盘（公网 MCP 不应在服务器上脚手架）。
 
@@ -102,9 +102,17 @@ Cursor 侧按 MCP Streamable HTTP 客户端配置连接 `http://host:3100/mcp`�
 7. **`get_current_page_nodes`** — 需要整树时用默认 `mode=slim`；`raw` 慎用  
 8. **`save_page_nodes`** — 整树落到本地文件
 
+### 局域网插件开发（安装 / 运行）
+
+1. **`create_assistsx_vue`**（如需脚手架）→ 在项目目录执行并保持 **`npm run dev`**，记下局域网 URL（如 `http://192.168.x.x:5173`）  
+2. **`install_lan_plugin`** — 手机拉取配置并保存（URL 必须当时已可访问）  
+3. **`list_plugins`**（可选）— 确认 `packageName`  
+4. **`run_plugin`** — 启动插件；**须保持 `npm run dev` 运行**，否则手机打不开局域网页面  
+5. **`get_plugin_logs`** — 查看运行日志  
+
 ## 工具一览（节点）
 
-见各 `src/tools/*.ts` 注册说明。常用：`get_page_summary`、`find_nodes`、`get_subtree`、`get_current_page_nodes`、`get_node_screenshot`、`get_screen_screenshot`、`save_page_nodes`、`execute_js`、`get_plugin_logs`、`create_assistsx_vue`。
+见各 `src/tools/*.ts` 注册说明。常用：`get_page_summary`、`find_nodes`、`get_subtree`、`get_current_page_nodes`、`get_node_screenshot`、`get_screen_screenshot`、`save_page_nodes`、`execute_js`、`get_plugin_logs`、`install_lan_plugin`、`list_plugins`、`run_plugin`、`create_assistsx_vue`。
 
 ## 调用链路
 
@@ -113,9 +121,10 @@ Cursor 侧按 MCP Streamable HTTP 客户端配置连接 `http://host:3100/mcp`�
 1. `get_data_paths` → `get_text` / `get_image`  
 2. `js_run`  
 3. `plugin_logs`  
-4. `get_mcp_info`
+4. `plugin_install` / `plugin_list` / `plugin_run`  
+5. `get_mcp_info`
 
-电脑端不直连手机局域网，不使用 mDNS / `/ws/mcp`。
+电脑端不直连手机局域网，不使用 mDNS / `/ws/mcp`。插件开发服务（Vite 等）由手机在局域网访问。
 
 ## License
 
