@@ -2,7 +2,7 @@
  * 确保已登录且订阅有效（云端中继）
  */
 
-import { loadCredentials } from './auth-store.js'
+import { getAuthStore } from './auth-context.js'
 import { serverFetchJson } from './server-client.js'
 
 export type AuthStatus = {
@@ -12,7 +12,7 @@ export type AuthStatus = {
 }
 
 export async function fetchAuthStatus(): Promise<AuthStatus> {
-  const creds = await loadCredentials()
+  const creds = await getAuthStore().load()
   if (!creds?.accessToken) {
     return {
       authenticated: false,

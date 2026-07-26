@@ -3,11 +3,8 @@
  */
 
 import { getAssistsServerUrl } from '../config.js'
-import {
-  clearCredentials,
-  loadCredentials,
-  saveCredentials,
-} from './auth-store.js'
+import { getAuthStore } from './auth-context.js'
+import type { AuthStore } from './auth-store.js'
 
 export type ServerEnvelope<T> = {
   success: boolean
@@ -26,13 +23,17 @@ type SoybeanEnvelope<T> = {
 const SESSION_REPLACED = 'SESSION_REPLACED'
 const SUBSCRIPTION_EXPIRED = 'SUBSCRIPTION_EXPIRED'
 
-let refreshChain: Promise<unknown> = Promise.resolve(null)
+/** 按 AuthStore 隔离 refresh，避免多 session 互相阻塞/污染 */
+const refreshChains = new WeakMap<AuthStore, Promise<unknown>>()
 
 function normalizeBaseUrl(baseUrl?: string): string {
   return (baseUrl ?? getAssistsServerUrl()).replace(/\/+$/, '')
 }
 
-async function refreshAccessToken(refreshToken: string): Promise<{
+async function refreshAccessToken(
+  store: AuthStore,
+  refreshToken: string,
+): Promise<{
   accessToken: string
   refreshToken: string
 }> {
@@ -55,38 +56,39 @@ async function refreshAccessToken(refreshToken: string): Promise<{
   }> | null
 
   if (!body || body.code !== '0000' || !body.data?.token || !body.data.refreshToken) {
-    await clearCredentials()
+    await store.clear()
     throw new Error(
       body?.msg ||
         'Session expired. Run auth_login to sign in again.',
     )
   }
 
-  await saveCredentials(body.data.token, body.data.refreshToken)
+  await store.save(body.data.token, body.data.refreshToken)
   return {
     accessToken: body.data.token,
     refreshToken: body.data.refreshToken,
   }
 }
 
-async function getAccessToken(): Promise<string | null> {
-  const creds = await loadCredentials()
+async function getAccessToken(store: AuthStore): Promise<string | null> {
+  const creds = await store.load()
   return creds?.accessToken ?? null
 }
 
-async function refreshOnce(): Promise<string | null> {
-  const prev = refreshChain
+async function refreshOnce(store: AuthStore): Promise<string | null> {
+  const prev = refreshChains.get(store) ?? Promise.resolve(null)
   let release!: () => void
-  refreshChain = new Promise<void>((resolve) => {
+  const gate = new Promise<void>((resolve) => {
     release = resolve
   })
+  refreshChains.set(store, gate)
   await prev.catch(() => undefined)
   try {
-    const creds = await loadCredentials()
+    const creds = await store.load()
     if (!creds?.refreshToken) {
       return null
     }
-    const next = await refreshAccessToken(creds.refreshToken)
+    const next = await refreshAccessToken(store, creds.refreshToken)
     return next.accessToken
   } finally {
     release()
@@ -112,6 +114,7 @@ export async function serverFetch(
   path: string,
   init: ServerRequestInit = {},
 ): Promise<Response> {
+  const store = getAuthStore()
   const url = path.startsWith('http')
     ? path
     : `${normalizeBaseUrl()}${path.startsWith('/') ? path : `/${path}`}`
@@ -126,11 +129,11 @@ export async function serverFetch(
     return fetch(url, { ...init, headers })
   }
 
-  let token = init.skipAuth ? null : await getAccessToken()
+  let token = init.skipAuth ? null : await getAccessToken(store)
   let response = await doFetch(token)
 
   if (!init.skipAuth && !init.noRefresh && shouldRetryAuth(response.status)) {
-    const refreshed = await refreshOnce()
+    const refreshed = await refreshOnce(store)
     if (refreshed) {
       token = refreshed
       response = await doFetch(token)

@@ -4,6 +4,8 @@
 
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { PACKAGE_VERSION } from './config.js'
+import { runWithAuthStore } from './auth/auth-context.js'
+import type { AuthStore } from './auth/auth-store.js'
 import { registerGetCurrentPageNodes } from './tools/get-current-page-nodes.js'
 import { registerFindNodes } from './tools/find-nodes.js'
 import { registerGetPageSummary } from './tools/get-page-summary.js'
@@ -26,14 +28,34 @@ import { registerAuthLogin } from './tools/auth-login.js'
 import { registerAuthLogout } from './tools/auth-logout.js'
 import { instrumentToolCallLogging } from './utils/tool-call-logger.js'
 
-function createAssistsMcpServer(): McpServer {
+type RegisterTool = McpServer['registerTool']
+
+/** 每个工具 handler 在本 session 的 AuthStore 上下文中执行 */
+function bindAuthStoreToToolHandlers(
+  server: McpServer,
+  store: AuthStore,
+): void {
+  const original = server.registerTool.bind(server) as RegisterTool
+
+  server.registerTool = ((name, config, cb) => {
+    const wrapped = ((...args: unknown[]) =>
+      runWithAuthStore(store, async () =>
+        (cb as (...a: unknown[]) => unknown)(...args),
+      )) as typeof cb
+
+    return original(name, config, wrapped)
+  }) as RegisterTool
+}
+
+function createAssistsMcpServer(store: AuthStore): McpServer {
   const server = new McpServer({
     name: 'assists-mcp',
     version: PACKAGE_VERSION,
   })
 
-  // 须在注册工具前拦截，统一上报调用记录
-  instrumentToolCallLogging(server)
+  // 先绑定 AuthStore，再包装上报（上报用闭包 store，不依赖 ALS）
+  bindAuthStoreToToolHandlers(server, store)
+  instrumentToolCallLogging(server, store)
 
   registerAuthStatus(server)
   registerAuthLogin(server)

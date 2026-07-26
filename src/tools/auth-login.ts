@@ -4,7 +4,7 @@
 
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
-import { getAssistsServerUrl } from '../config.js'
+import { getAssistsServerUrl, isHttpTransport } from '../config.js'
 import { runDeviceLogin } from '../auth/device-login.js'
 import { errResult, okResult } from '../utils/mcp-response.js'
 
@@ -15,12 +15,17 @@ export function registerAuthLogin(server: McpServer): void {
       title: 'Assists cloud login',
       description:
         'Sign in to assists-server for MCP cloud relay using the device authorization flow. ' +
-        'Opens a browser to approve the user code, then stores tokens in ~/.assists-mcp/credentials.json.',
+        'Returns verificationUri — open it in a browser and approve the user code. ' +
+        'stdio: tokens persist in ~/.assists-mcp/credentials.json. ' +
+        'HTTP: tokens are kept in this MCP session memory only (isolated per client).',
       inputSchema: {
         openBrowser: z
           .boolean()
           .optional()
-          .describe('Open verification URL in the default browser. Default: true.'),
+          .describe(
+            'Open verification URL in the default browser. ' +
+              'Default: true for stdio, false for HTTP (remote host has no user browser).',
+          ),
         client: z
           .enum(['cursor', 'opencode', 'claude', 'claude-desktop', 'claude-cli'])
           .optional()
@@ -33,8 +38,14 @@ export function registerAuthLogin(server: McpServer): void {
     },
     async (args) => {
       try {
+        const defaultOpenBrowser = !isHttpTransport()
+        const openBrowser =
+          args.openBrowser !== undefined
+            ? args.openBrowser
+            : defaultOpenBrowser
+
         const result = await runDeviceLogin({
-          openBrowser: args.openBrowser !== false,
+          openBrowser,
           client: args.client,
         })
 
@@ -44,6 +55,7 @@ export function registerAuthLogin(server: McpServer): void {
           serverUrl: getAssistsServerUrl(),
           userCode: result.userCode,
           verificationUri: result.verificationUri,
+          openBrowser,
           message:
             'Signed in successfully. Use scan_devices / connect_device to pick an online cloud device.',
         })

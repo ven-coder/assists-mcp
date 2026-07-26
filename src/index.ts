@@ -6,6 +6,7 @@
 import './load-env.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { getAssistsServerUrl, isHttpTransport } from './config.js'
+import { createFileAuthStore } from './auth/auth-store.js'
 import { createAssistsMcpServer } from './create-mcp-server.js'
 import { startHttpTransport } from './transport/http-transport.js'
 
@@ -15,12 +16,14 @@ async function main(): Promise<void> {
   )
 
   if (isHttpTransport()) {
-    // HTTP：每会话独立 McpServer + StreamableHTTP session
+    // HTTP：每会话独立 MemoryAuthStore + McpServer + StreamableHTTP session
     await startHttpTransport()
     return
   }
 
-  const server = createAssistsMcpServer()
+  // stdio：凭证落盘，本地 Cursor 重启后可复用
+  const store = createFileAuthStore()
+  const server = createAssistsMcpServer(store)
   const transport = new StdioServerTransport()
   await server.connect(transport)
 }

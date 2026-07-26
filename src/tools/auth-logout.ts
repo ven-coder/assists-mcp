@@ -3,7 +3,7 @@
  */
 
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
-import { clearCredentials } from '../auth/auth-store.js'
+import { getAuthStore } from '../auth/auth-context.js'
 import { errResult, okResult } from '../utils/mcp-response.js'
 
 export function registerAuthLogout(server: McpServer): void {
@@ -12,13 +12,14 @@ export function registerAuthLogout(server: McpServer): void {
     {
       title: 'Assists cloud logout',
       description:
-        'Clear stored assists-server credentials (~/.assists-mcp/credentials.json). ' +
+        'Clear stored assists-server credentials for this MCP session ' +
+        '(stdio: ~/.assists-mcp/credentials.json; HTTP: in-memory session only). ' +
         'Cloud relay tools will require auth_login again.',
       inputSchema: {},
     },
     async () => {
       try {
-        await clearCredentials()
+        await getAuthStore().clear()
         return okResult({
           ok: true,
           mode: 'cloud',

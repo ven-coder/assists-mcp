@@ -4,8 +4,8 @@
 
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { getAssistsServerUrl } from '../config.js'
+import { getAuthStore } from '../auth/auth-context.js'
 import { fetchAuthStatus } from '../auth/ensure-auth.js'
-import { loadCredentials } from '../auth/auth-store.js'
 import { errResult, okResult } from '../utils/mcp-response.js'
 
 export function registerAuthStatus(server: McpServer): void {
@@ -14,12 +14,13 @@ export function registerAuthStatus(server: McpServer): void {
     {
       title: 'Assists auth status',
       description:
-        'Return assists-server sign-in and subscription status for MCP cloud relay.',
+        'Return assists-server sign-in and subscription status for MCP cloud relay ' +
+        '(credentials are scoped to this MCP session).',
       inputSchema: {},
     },
     async () => {
       try {
-        const creds = await loadCredentials()
+        const creds = await getAuthStore().load()
         const status = await fetchAuthStatus()
         return okResult({
           mode: 'cloud',

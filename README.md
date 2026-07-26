@@ -36,12 +36,19 @@ npm run dev
 | 工具 | 说明 |
 |------|------|
 | `auth_status` | 查看登录与订阅状态 |
-| `auth_login` | 设备码登录并写入 `~/.assists-mcp/credentials.json` |
-| `auth_logout` | 清除凭证 |
+| `auth_login` | 设备码登录；stdio 落盘，HTTP 仅存当前 session 内存 |
+| `auth_logout` | 清除本 session 凭证 |
 | `scan_devices` | 列出 assists-server 上的设备 |
 | `connect_device` | 按 `deviceId` / `deviceName` / `index` 激活设备 |
 | `get_connection_status` | 查看当前激活设备与在线状态 |
 | `disconnect_device` | 说明如何切换激活设备（服务端无 clear-active API） |
+
+### 凭证隔离（多租户）
+
+| 传输 | 凭证存储 | 说明 |
+|------|----------|------|
+| `stdio` | `~/.assists-mcp/credentials.json` | 本地 Cursor 子进程；重启可复用登录 |
+| `http` | 每个 Streamable HTTP session 独立内存 | 公网托管时多用户互不串号；session 关闭即清除 |
 
 ## 环境变量
 
@@ -78,17 +85,35 @@ Relay 映射：`get_data_paths` → `get_text` / `get_image`；`js_run`；`plugi
 }
 ```
 
-**cloud + HTTP（公网托管 MCP 进程）**
+**cloud + HTTP（公网托管 MCP，付费用户远程连接）**
 
-在项目根配置 `.env`（见 `.env.example`），然后：
+在项目根配置 `.env`（见 `.env.example`）：
+
+```bash
+ASSISTS_MCP_TRANSPORT=http
+ASSISTS_MCP_HTTP_PORT=3100
+ASSISTS_SERVER_URL=http://127.0.0.1:3001
+```
 
 ```bash
 npm start
 ```
 
-也可用命令行临时覆盖，例如：`ASSISTS_SERVER_URL=https://your-server npm start`。
+也可用命令行临时覆盖，例如：`ASSISTS_SERVER_URL=https://api.example.com npm start`。
 
-Cursor 侧按 MCP Streamable HTTP 客户端配置连接 `http://host:3100/mcp`（具体字段依 Cursor 版本而定）。
+用户 Cursor 侧按 MCP Streamable HTTP 配置公网地址（字段名依 Cursor 版本而定），例如：
+
+```json
+{
+  "mcpServers": {
+    "assists": {
+      "url": "https://mcp.example.com/mcp"
+    }
+  }
+}
+```
+
+HTTP 模式下 `auth_login` 默认不在服务器上打开浏览器；请在用户本机打开返回的 `verificationUri` 完成授权。每个客户端 session 的登录态相互隔离。
 
 ## 推荐调用顺序（省 token）
 

@@ -8,8 +8,7 @@ import {
   resolveAssistsMcpClient,
   type AssistsMcpClient,
 } from '../config.js'
-import { saveCredentials } from './auth-store.js'
-import { serverFetch } from './server-client.js'
+import { getAuthStore } from './auth-context.js'
 
 export type DeviceCodeResponse = {
   device_code: string
@@ -166,7 +165,7 @@ export async function runDeviceLogin(options?: {
   }
 
   const tokens = await pollDeviceToken(code.device_code)
-  await saveCredentials(tokens.token, tokens.refreshToken)
+  await getAuthStore().save(tokens.token, tokens.refreshToken)
 
   return {
     accessToken: tokens.token,

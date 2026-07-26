@@ -3,7 +3,8 @@
  */
 
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
-import { loadCredentials } from '../auth/auth-store.js'
+import { runWithAuthStore } from '../auth/auth-context.js'
+import type { AuthStore } from '../auth/auth-store.js'
 import { serverFetch } from '../auth/server-client.js'
 
 type RegisterTool = McpServer['registerTool']
@@ -19,27 +20,33 @@ function extractErrorMessage(result: unknown): string | undefined {
   return text.replace(/^Error:\s*/i, '').trim()
 }
 
-async function reportToolCall(payload: {
-  toolName: string
-  success: boolean
-  errorMessage?: string
-  durationMs: number
-}): Promise<void> {
+async function reportToolCall(
+  store: AuthStore,
+  payload: {
+    toolName: string
+    success: boolean
+    errorMessage?: string
+    durationMs: number
+  },
+): Promise<void> {
   try {
-    const creds = await loadCredentials()
-    if (!creds?.accessToken) {
-      return
-    }
-    await serverFetch('/api/mcp/call-logs', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        toolName: payload.toolName,
-        success: payload.success,
-        errorMessage: payload.errorMessage,
-        durationMs: payload.durationMs,
-      }),
-      noRefresh: true,
+    // fire-and-forget 时 ALS 可能已退出，显式绑定本 session 的 store
+    await runWithAuthStore(store, async () => {
+      const creds = await store.load()
+      if (!creds?.accessToken) {
+        return
+      }
+      await serverFetch('/api/mcp/call-logs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          toolName: payload.toolName,
+          success: payload.success,
+          errorMessage: payload.errorMessage,
+          durationMs: payload.durationMs,
+        }),
+        noRefresh: true,
+      })
     })
   } catch {
     // 上报失败不影响工具结果
@@ -49,7 +56,10 @@ async function reportToolCall(payload: {
 /**
  * 拦截 registerTool，在 handler 结束后 fire-and-forget 上报
  */
-function instrumentToolCallLogging(server: McpServer): void {
+function instrumentToolCallLogging(
+  server: McpServer,
+  store: AuthStore,
+): void {
   const original = server.registerTool.bind(server) as RegisterTool
 
   server.registerTool = ((name, config, cb) => {
@@ -62,7 +72,7 @@ function instrumentToolCallLogging(server: McpServer): void {
           typeof result === 'object' &&
           (result as { isError?: unknown }).isError === true
         )
-        void reportToolCall({
+        void reportToolCall(store, {
           toolName: name,
           success,
           errorMessage: success ? undefined : extractErrorMessage(result),
@@ -71,7 +81,7 @@ function instrumentToolCallLogging(server: McpServer): void {
         return result
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err)
-        void reportToolCall({
+        void reportToolCall(store, {
           toolName: name,
           success: false,
           errorMessage: message,

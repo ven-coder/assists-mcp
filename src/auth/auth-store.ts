@@ -1,5 +1,5 @@
 /**
- * MCP 云端凭证持久化：~/.assists-mcp/credentials.json
+ * MCP 云端凭证存储：stdio 落盘，HTTP session 用内存隔离
  */
 
 import { homedir } from 'node:os'
@@ -15,37 +15,77 @@ export type AuthCredentials = {
   savedAt: string
 }
 
-export async function loadCredentials(): Promise<AuthCredentials | null> {
-  try {
-    const raw = await readFile(STORE_FILE, 'utf8')
-    const data = JSON.parse(raw) as AuthCredentials
-    if (!data?.accessToken || !data?.refreshToken) {
-      return null
-    }
-    return data
-  } catch {
-    return null
-  }
+export type AuthStore = {
+  load(): Promise<AuthCredentials | null>
+  save(accessToken: string, refreshToken: string): Promise<AuthCredentials>
+  clear(): Promise<void>
 }
 
-export async function saveCredentials(
+function toCredentials(
   accessToken: string,
   refreshToken: string,
-): Promise<AuthCredentials> {
-  await mkdir(STORE_DIR, { recursive: true })
-  const payload: AuthCredentials = {
+): AuthCredentials {
+  return {
     accessToken,
     refreshToken,
     savedAt: new Date().toISOString(),
   }
-  await writeFile(STORE_FILE, JSON.stringify(payload, null, 2), 'utf8')
-  return payload
 }
 
-export async function clearCredentials(): Promise<void> {
-  try {
-    await unlink(STORE_FILE)
-  } catch {
-    // 文件不存在时忽略
+/** stdio：持久化到 ~/.assists-mcp/credentials.json */
+export function createFileAuthStore(): AuthStore {
+  return {
+    async load(): Promise<AuthCredentials | null> {
+      try {
+        const raw = await readFile(STORE_FILE, 'utf8')
+        const data = JSON.parse(raw) as AuthCredentials
+        if (!data?.accessToken || !data?.refreshToken) {
+          return null
+        }
+        return data
+      } catch {
+        return null
+      }
+    },
+
+    async save(
+      accessToken: string,
+      refreshToken: string,
+    ): Promise<AuthCredentials> {
+      await mkdir(STORE_DIR, { recursive: true })
+      const payload = toCredentials(accessToken, refreshToken)
+      await writeFile(STORE_FILE, JSON.stringify(payload, null, 2), 'utf8')
+      return payload
+    },
+
+    async clear(): Promise<void> {
+      try {
+        await unlink(STORE_FILE)
+      } catch {
+        // 文件不存在时忽略
+      }
+    },
+  }
+}
+
+/** HTTP：每个 Streamable HTTP session 独立内存凭证 */
+export function createMemoryAuthStore(): AuthStore {
+  let credentials: AuthCredentials | null = null
+  return {
+    async load(): Promise<AuthCredentials | null> {
+      return credentials
+    },
+
+    async save(
+      accessToken: string,
+      refreshToken: string,
+    ): Promise<AuthCredentials> {
+      credentials = toCredentials(accessToken, refreshToken)
+      return credentials
+    },
+
+    async clear(): Promise<void> {
+      credentials = null
+    },
   }
 }

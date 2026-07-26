@@ -7,6 +7,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js'
 import { isInitializeRequest } from '@modelcontextprotocol/sdk/types.js'
 import { getAssistsMcpHttpPort } from '../config.js'
+import { createMemoryAuthStore, type AuthStore } from '../auth/auth-store.js'
 import { createAssistsMcpServer } from '../create-mcp-server.js'
 
 async function readRequestBody(req: IncomingMessage): Promise<unknown> {
@@ -38,12 +39,17 @@ function sendJson(
   res.end(JSON.stringify(body))
 }
 
+type SessionEntry = {
+  transport: StreamableHTTPServerTransport
+  authStore: AuthStore
+}
+
 /**
  * 以 Streamable HTTP 托管 MCP：initialize 建 session，后续请求带 mcp-session-id
  */
 export async function startHttpTransport(): Promise<void> {
   const port = getAssistsMcpHttpPort()
-  const transports = new Map<string, StreamableHTTPServerTransport>()
+  const sessions = new Map<string, SessionEntry>()
 
   const httpServer = createServer(async (req, res) => {
     const pathname = (req.url ?? '/').split('?')[0] ?? '/'
@@ -68,29 +74,35 @@ export async function startHttpTransport(): Promise<void> {
       const sessionId =
         typeof sessionHeader === 'string' ? sessionHeader : undefined
 
-      let transport: StreamableHTTPServerTransport | undefined
+      let entry: SessionEntry | undefined
 
-      if (sessionId && transports.has(sessionId)) {
-        transport = transports.get(sessionId)
+      if (sessionId && sessions.has(sessionId)) {
+        entry = sessions.get(sessionId)
       } else if (
         !sessionId &&
         req.method === 'POST' &&
         isInitializeRequest(parsedBody)
       ) {
-        transport = new StreamableHTTPServerTransport({
+        const authStore = createMemoryAuthStore()
+        const transport = new StreamableHTTPServerTransport({
           sessionIdGenerator: () => randomUUID(),
           onsessioninitialized: (id) => {
-            transports.set(id, transport!)
+            sessions.set(id, { transport, authStore })
           },
         })
         transport.onclose = () => {
-          const sid = transport?.sessionId
+          const sid = transport.sessionId
           if (sid) {
-            transports.delete(sid)
+            const closed = sessions.get(sid)
+            if (closed) {
+              void closed.authStore.clear()
+              sessions.delete(sid)
+            }
           }
         }
-        const server = createAssistsMcpServer()
+        const server = createAssistsMcpServer(authStore)
         await server.connect(transport)
+        entry = { transport, authStore }
       } else {
         sendJson(res, 400, {
           jsonrpc: '2.0',
@@ -103,7 +115,7 @@ export async function startHttpTransport(): Promise<void> {
         return
       }
 
-      if (!transport) {
+      if (!entry) {
         sendJson(res, 500, {
           jsonrpc: '2.0',
           error: { code: -32603, message: 'Internal server error' },
@@ -112,7 +124,7 @@ export async function startHttpTransport(): Promise<void> {
         return
       }
 
-      await transport.handleRequest(req, res, parsedBody)
+      await entry.transport.handleRequest(req, res, parsedBody)
     } catch (err) {
       console.error('assists-mcp HTTP request error:', err)
       if (!res.headersSent) {

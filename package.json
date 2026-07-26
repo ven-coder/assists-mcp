@@ -17,7 +17,8 @@
   "scripts": {
     "build": "tsc",
     "start": "node dist/index.js",
-    "dev": "tsx src/index.ts"
+    "dev": "tsx src/index.ts",
+    "test:session-isolation": "tsx scripts/test-session-isolation.mts"
   },
   "keywords": [
     "mcp",
