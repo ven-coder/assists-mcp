@@ -1,17 +1,14 @@
 /**
- * MCP tool: create_assistsx_vue — 用 create-assistsx-vue 脚手架创建 Vue AssistsX 项目
+ * MCP tool: create_assistsx_vue — 返回本地脚手架命令说明，由 Agent 在本机执行
  *
- * 命令参照 create-assistsx-vue README：
+ * 本工具不写盘、不 spawn。命令参照 create-assistsx-vue：
  * - 当前目录：npx create-assistsx-vue@latest --here
  * - 指定路径：npx create-assistsx-vue@latest <project-directory>
  */
 
-import { spawn } from 'node:child_process'
-import { mkdir } from 'node:fs/promises'
 import path from 'node:path'
 import { z } from 'zod'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
-import { isHttpTransport } from '../config.js'
 import { errResult, okResult } from '../utils/mcp-response.js'
 
 const CREATE_PACKAGE = 'create-assistsx-vue@latest'
@@ -21,25 +18,26 @@ const inputSchema = {
     .enum(['here', 'path'])
     .optional()
     .describe(
-      'Where to scaffold the project. ' +
-        '"here" = scaffold into an existing directory (npx create-assistsx-vue@latest --here). ' +
-        '"path" = create a new project directory (npx create-assistsx-vue@latest <dir>). ' +
-        'If omitted, returns a choice question — ask the user, then call again with location set.',
+      'Where the project should be created. ' +
+        '"here" = existing directory (npx create-assistsx-vue@latest --here). ' +
+        '"path" = new project directory (npx create-assistsx-vue@latest <dir>). ' +
+        'If omitted, returns a choice guide — ask the user, then call again with location and absolute targetPath, ' +
+        'or run the documented npx command yourself.',
     ),
   targetPath: z
     .string()
     .optional()
     .describe(
       'Absolute filesystem path. ' +
-        'When location=here: the directory to scaffold into (used as cwd for --here). ' +
-        'When location=path: the project directory to create (including folder name), e.g. /Users/me/apps/my-app. ' +
-        'Required when location is set.',
+        'When location=here: directory to use as cwd for --here. ' +
+        'When location=path: project directory to create (including folder name), e.g. /Users/me/apps/my-app. ' +
+        'Required when location is set (to generate an exact shell command).',
     ),
   skipInstall: z
     .boolean()
     .optional()
     .describe(
-      'If true, pass --skip-install (copy template only; run npm install yourself). Default: false.',
+      'If true, include --skip-install in the suggested command (copy template only). Default: false.',
     ),
 }
 
@@ -49,19 +47,14 @@ export type CreateAssistsxVueArgs = {
   skipInstall?: boolean
 }
 
-type RunResult = {
-  code: number
-  stdout: string
-  stderr: string
-}
-
 function isAbsolutePath(p: string): boolean {
   return path.isAbsolute(p)
 }
 
-/** 未指定 location 时返回选择题，供 Agent 询问用户后再调用 */
+/** 未指定 location：返回选择题与通用命令，供 Agent 询问用户或自行执行 */
 function needsLocationChoice() {
   return {
+    runLocally: true as const,
     needsUserChoice: true as const,
     question:
       'Where should the assistsx-vue project be created? Please choose one option.',
@@ -71,7 +64,7 @@ function needsLocationChoice() {
         label: 'Current project directory',
         description:
           'Scaffold into an existing directory (may already contain only .git / .gitignore / .DS_Store / Thumbs.db).',
-        command: 'npx create-assistsx-vue@latest --here',
+        command: `npx --yes ${CREATE_PACKAGE} --here`,
         nextCall: {
           location: 'here',
           targetPath: '<absolute path of the current project directory>',
@@ -82,7 +75,7 @@ function needsLocationChoice() {
         label: 'Specified path (new folder)',
         description:
           'Create a new project folder at the given absolute path (folder name becomes the package name).',
-        command: 'npx create-assistsx-vue@latest <project-directory>',
+        command: `npx --yes ${CREATE_PACKAGE} <absolute-project-directory>`,
         nextCall: {
           location: 'path',
           targetPath: '<absolute path including the new project folder name>',
@@ -90,152 +83,117 @@ function needsLocationChoice() {
       },
     ],
     instruction:
-      'Ask the user to choose "here" or "path". After they answer, call create_assistsx_vue again with location and an absolute targetPath. Do not guess the path.',
+      'This MCP tool never writes files. Ask the user to choose "here" or "path", then either: ' +
+      '(1) call create_assistsx_vue again with location + absolute targetPath to get an exact command, or ' +
+      '(2) run npx create-assistsx-vue@latest yourself in the local shell. Do not invent the path.',
   }
 }
 
 function needsTargetPath(location: 'here' | 'path') {
   if (location === 'here') {
     return {
+      runLocally: true as const,
       needsUserChoice: true as const,
       question:
-        'Please provide the absolute path of the current project directory to scaffold into (location=here).',
+        'Please provide the absolute path of the directory to scaffold into (location=here).',
+      exampleCommand: `cd <absolute-directory> && npx --yes ${CREATE_PACKAGE} --here`,
       nextCall: {
         location: 'here',
         targetPath: '<absolute path of the current project directory>',
       },
       instruction:
-        'Ask the user for the absolute directory path, then call create_assistsx_vue again.',
+        'Ask the user for the absolute directory path, then call create_assistsx_vue again to get the exact command, ' +
+        'or run the exampleCommand yourself after substituting the path.',
     }
   }
   return {
+    runLocally: true as const,
     needsUserChoice: true as const,
     question:
       'Please provide the absolute path where the new project should be created, including the project folder name (location=path).',
+    exampleCommand: `npx --yes ${CREATE_PACKAGE} <absolute-project-directory>`,
     nextCall: {
       location: 'path',
       targetPath: '<absolute path including the new project folder name>',
     },
     instruction:
-      'Ask the user for the absolute project path, then call create_assistsx_vue again.',
+      'Ask the user for the absolute project path, then call create_assistsx_vue again to get the exact command, ' +
+      'or run the exampleCommand yourself after substituting the path.',
   }
 }
 
-function runNpx(args: string[], cwd: string): Promise<RunResult> {
-  return new Promise((resolve, reject) => {
-    const isWin = process.platform === 'win32'
-    const cmd = isWin ? 'npx.cmd' : 'npx'
-    const child = spawn(cmd, args, {
-      cwd,
-      env: process.env,
-      shell: isWin,
-    })
-    let stdout = ''
-    let stderr = ''
-    child.stdout.on('data', (chunk: Buffer | string) => {
-      stdout += String(chunk)
-    })
-    child.stderr.on('data', (chunk: Buffer | string) => {
-      stderr += String(chunk)
-    })
-    child.on('error', reject)
-    child.on('close', (code) => {
-      resolve({ code: code ?? 1, stdout, stderr })
-    })
-  })
-}
-
-/**
- * 支持通过环境变量 CREATE_ASSISTSX_VUE_BIN 指向本地 cli.mjs，便于未发布时联调。
- * 未设置时使用 npx create-assistsx-vue@latest。
- */
-async function runScaffold(options: {
+/** 根据参数拼出 Agent 应在本机执行的命令（不执行） */
+function buildLocalCommandGuide(options: {
   location: 'here' | 'path'
   targetPath: string
   skipInstall: boolean
-}): Promise<RunResult & { command: string; cwd: string; projectPath: string }> {
+}) {
   const { location, targetPath, skipInstall } = options
-  const localBin = process.env.CREATE_ASSISTSX_VUE_BIN?.trim()
+  const skipFlag = skipInstall ? ' --skip-install' : ''
 
   if (location === 'here') {
     const cwd = targetPath
-    // --here 要求工作目录已存在
-    await mkdir(cwd, { recursive: true })
-    const args = localBin
-      ? [localBin, '--here']
-      : ['--yes', CREATE_PACKAGE, '--here']
-    if (skipInstall) args.push('--skip-install')
-    const command = localBin
-      ? `node ${args.join(' ')}`
-      : `npx ${args.join(' ')}`
-    const result = localBin
-      ? await runNode(args, cwd)
-      : await runNpx(args, cwd)
-    return { ...result, command, cwd, projectPath: cwd }
+    const command = `npx --yes ${CREATE_PACKAGE} --here${skipFlag}`
+    return {
+      runLocally: true as const,
+      ok: true as const,
+      location,
+      projectPath: cwd,
+      cwd,
+      skipInstall,
+      command,
+      shell: [
+        `cd ${JSON.stringify(cwd)}`,
+        command,
+      ],
+      nextSteps: [
+        skipInstall ? 'npm install' : undefined,
+        'npm run dev',
+      ].filter(Boolean) as string[],
+      instruction:
+        'Run the shell commands above in the Agent local terminal (on the user machine). ' +
+        'This MCP tool does not scaffold or install — execute the commands yourself, then continue with npm run dev.',
+    }
   }
 
-  // location=path：把绝对路径传给脚手架；父目录必须先存在，否则 spawn cwd 会 ENOENT
   const projectPath = targetPath
   const cwd = path.dirname(projectPath)
-  await mkdir(cwd, { recursive: true })
-  const args = localBin
-    ? [localBin, projectPath]
-    : ['--yes', CREATE_PACKAGE, projectPath]
-  if (skipInstall) args.push('--skip-install')
-  const command = localBin
-    ? `node ${args.join(' ')}`
-    : `npx ${args.join(' ')}`
-  const result = localBin
-    ? await runNode(args, cwd)
-    : await runNpx(args, cwd)
-  return { ...result, command, cwd, projectPath }
-}
-
-function runNode(args: string[], cwd: string): Promise<RunResult> {
-  return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, args, {
-      cwd,
-      env: process.env,
-    })
-    let stdout = ''
-    let stderr = ''
-    child.stdout.on('data', (chunk: Buffer | string) => {
-      stdout += String(chunk)
-    })
-    child.stderr.on('data', (chunk: Buffer | string) => {
-      stderr += String(chunk)
-    })
-    child.on('error', reject)
-    child.on('close', (code) => {
-      resolve({ code: code ?? 1, stdout, stderr })
-    })
-  })
+  const command = `npx --yes ${CREATE_PACKAGE} ${JSON.stringify(projectPath)}${skipFlag}`
+  return {
+    runLocally: true as const,
+    ok: true as const,
+    location,
+    projectPath,
+    cwd,
+    skipInstall,
+    command,
+    shell: [command],
+    nextSteps: [
+      `cd ${JSON.stringify(projectPath)}`,
+      skipInstall ? 'npm install' : undefined,
+      'npm run dev',
+    ].filter(Boolean) as string[],
+    instruction:
+      'Run the shell commands above in the Agent local terminal (on the user machine). ' +
+      'Ensure the parent directory exists. This MCP tool does not scaffold or install — execute the commands yourself, then npm run dev.',
+  }
 }
 
 export function registerCreateAssistsxVue(server: McpServer): void {
   server.registerTool(
     'create_assistsx_vue',
     {
-      title: 'Create AssistsX Vue Project',
+      title: 'Create AssistsX Vue Project (command guide)',
       description:
-        'Scaffold a Vue 3 + Vite + TypeScript AssistsX app via create-assistsx-vue ' +
-        '(assistsx-js, router examples, StepImpl samples). ' +
-        'Supports location=here (current directory with --here) or location=path (new folder). ' +
-        'If location is omitted, returns a choice question — ask the user, then call again with ' +
-        'location and absolute targetPath. Do not invent the path.',
+        'Returns local shell instructions to scaffold a Vue 3 + Vite + TypeScript AssistsX app ' +
+        'via create-assistsx-vue (assistsx-js, router examples, StepImpl samples). ' +
+        'Does NOT write files or run npx — the Agent must execute the returned commands locally. ' +
+        'Supports location=here (--here) or location=path (new folder). ' +
+        'If location is omitted, returns a choice guide. Prefer absolute targetPath; do not invent paths.',
       inputSchema,
     },
     async (args: CreateAssistsxVueArgs) => {
       try {
-        if (isHttpTransport()) {
-          return errResult(
-            new Error(
-              'create_assistsx_vue is disabled when ASSISTS_MCP_TRANSPORT=http (public/remote MCP). ' +
-                'Run assists-mcp locally with stdio transport to scaffold projects on disk.',
-            ),
-          )
-        }
-
         const location = args.location
         if (!location) {
           return okResult(needsLocationChoice())
@@ -248,7 +206,8 @@ export function registerCreateAssistsxVue(server: McpServer): void {
 
         if (!isAbsolutePath(rawPath)) {
           return okResult({
-            needsUserChoice: true,
+            runLocally: true as const,
+            needsUserChoice: true as const,
             question:
               'targetPath must be an absolute filesystem path. Please provide an absolute path.',
             received: rawPath,
@@ -258,46 +217,21 @@ export function registerCreateAssistsxVue(server: McpServer): void {
               skipInstall: args.skipInstall,
             },
             instruction:
-              'Ask the user for an absolute path, then call create_assistsx_vue again.',
+              'Ask the user for an absolute path, then call create_assistsx_vue again, ' +
+              'or run: npx --yes create-assistsx-vue@latest <absolute-path> yourself.',
           })
         }
 
         const targetPath = path.resolve(rawPath)
         const skipInstall = args.skipInstall === true
 
-        const result = await runScaffold({
-          location,
-          targetPath,
-          skipInstall,
-        })
-
-        if (result.code !== 0) {
-          return errResult(
-            new Error(
-              [
-                `create-assistsx-vue failed (exit ${result.code}).`,
-                `command: ${result.command}`,
-                `cwd: ${result.cwd}`,
-                result.stderr.trim() || result.stdout.trim() || '(no output)',
-              ].join('\n'),
-            ),
-          )
-        }
-
-        return okResult({
-          ok: true,
-          location,
-          projectPath: result.projectPath,
-          command: result.command,
-          cwd: result.cwd,
-          skipInstall,
-          stdout: result.stdout.trim() || undefined,
-          nextSteps: [
-            ...(location === 'path' ? [`cd ${result.projectPath}`] : []),
-            skipInstall ? 'npm install' : undefined,
-            'npm run dev',
-          ].filter(Boolean),
-        })
+        return okResult(
+          buildLocalCommandGuide({
+            location,
+            targetPath,
+            skipInstall,
+          }),
+        )
       } catch (err) {
         return errResult(err)
       }

@@ -53,13 +53,12 @@ npm run dev
 | `ASSISTS_MCP_TRANSPORT` | MCP 传输：`stdio`（Cursor 本地）或 `http`（公网托管） | `stdio` |
 | `ASSISTS_MCP_HTTP_PORT` | `TRANSPORT=http` 时监听端口 | `3100` |
 | `ASSISTS_MCP_CLIENT` | 授权完成后引导跳回的宿主：`cursor` / `opencode` / `claude`（CLI） / `claude-desktop` | （无；也可由 `auth_login` 参数或环境推断） |
-| `CREATE_ASSISTSX_VUE_BIN` | 本地 `create-assistsx-vue` 的 `cli.mjs` 绝对路径 | （未设置则用 `npx`） |
 
 节点/截图/JS/日志一律经 `POST /api/mcp/relay` 转发至已激活的在线设备。不支持局域网发现与 `ASSISTS_NODE_SERVICE_URL`。
 
 Relay 映射：`get_data_paths` → `get_text` / `get_image`；`js_run`；`plugin_logs`；`plugin_install`；`plugin_list`；`plugin_run`。
 
-`ASSISTS_MCP_TRANSPORT=http` 时 `create_assistsx_vue` 禁用写盘（公网 MCP 不应在服务器上脚手架）。
+`create_assistsx_vue` **不写盘**：只返回本机应执行的 `npx create-assistsx-vue@latest …` 命令说明，由 Agent 在用户本机 shell 中自行执行。
 
 ## Cursor MCP 配置示例
 
@@ -104,7 +103,7 @@ Cursor 侧按 MCP Streamable HTTP 客户端配置连接 `http://host:3100/mcp`�
 
 ### 局域网插件开发（安装 / 运行）
 
-1. **`create_assistsx_vue`**（如需脚手架）→ 在项目目录执行并保持 **`npm run dev`**，记下局域网 URL（如 `http://192.168.x.x:5173`）  
+1. **`create_assistsx_vue`**（如需脚手架）→ 按返回的 `shell` / `command` 在本机执行 `npx`，再在项目目录保持 **`npm run dev`**，记下局域网 URL（如 `http://192.168.x.x:5173`）  
 2. **`install_lan_plugin`** — 手机拉取配置并保存（URL 必须当时已可访问）  
 3. **`list_plugins`**（可选）— 确认 `packageName`  
 4. **`run_plugin`** — 启动插件；**须保持 `npm run dev` 运行**，否则手机打不开局域网页面  
