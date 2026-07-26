@@ -36,7 +36,7 @@ export function registerAuthLogin(server: McpServer): void {
           ),
       },
     },
-    async (args) => {
+    async (args, extra) => {
       try {
         const defaultOpenBrowser = !isHttpTransport()
         const openBrowser =
@@ -47,6 +47,22 @@ export function registerAuthLogin(server: McpServer): void {
         const result = await runDeviceLogin({
           openBrowser,
           client: args.client,
+          onVerificationReady: async ({ userCode, verificationUri }) => {
+            const message =
+              `Open this URL to approve MCP login (code ${userCode}): ${verificationUri}`
+            const progressToken = extra._meta?.progressToken
+            if (progressToken !== undefined) {
+              await extra.sendNotification({
+                method: 'notifications/progress',
+                params: {
+                  progressToken,
+                  progress: 0,
+                  total: 1,
+                  message,
+                },
+              })
+            }
+          },
         })
 
         return okResult({

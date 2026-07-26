@@ -115,6 +115,25 @@ npm start
 
 HTTP 模式下 `auth_login` 默认不在服务器上打开浏览器；请在用户本机打开返回的 `verificationUri` 完成授权。每个客户端 session 的登录态相互隔离。
 
+### Docker（公网同域示例）
+
+```bash
+# 本机构建推送 ACR（需已 docker login）
+./build-push-aliyun.sh 0.7.0
+
+# 家用机
+docker run -d --name assists-mcp --restart unless-stopped \
+  --add-host=host.docker.internal:host-gateway \
+  -p 3100:3100 \
+  -e ASSISTS_MCP_TRANSPORT=http \
+  -e ASSISTS_MCP_HTTP_PORT=3100 \
+  -e ASSISTS_SERVER_URL=http://host.docker.internal:3001 \
+  -e ASSISTS_MCP_CLIENT=cursor \
+  crpi-yqabni7g6epq6jtl.cn-guangzhou.personal.cr.aliyuncs.com/assists/assists-mcp:0.7.0
+```
+
+对外经 nginx 反代后：`https://admin.assists.cn/mcp`。
+
 ## 推荐调用顺序（省 token）
 
 1. **`auth_login` → `scan_devices` / `connect_device`** — 首次或换机时先连上手机  

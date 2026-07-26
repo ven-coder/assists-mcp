@@ -42,7 +42,12 @@ function openBrowser(url: string): void {
     args = [url]
   }
   try {
-    spawn(cmd, args, { detached: true, stdio: 'ignore' }).unref()
+    const child = spawn(cmd, args, { detached: true, stdio: 'ignore' })
+    // spawn 异步 error（如容器内无 xdg-open）必须监听，否则会拖垮整个 MCP 进程
+    child.on('error', () => {
+      // 忽略：仍可通过 verification_uri 手动打开
+    })
+    child.unref()
   } catch {
     // 无法打开浏览器时仍可通过 verification_uri 手动访问
   }
@@ -155,10 +160,22 @@ export async function runDeviceLogin(options?: {
   openBrowser?: boolean
   /** cursor | opencode | claude | claude-desktop；不传则读 ASSISTS_MCP_CLIENT / 环境推断 */
   client?: string | null
+  /** 拿到授权链接后立刻回调（HTTP 场景需提前展示给用户） */
+  onVerificationReady?: (info: {
+    userCode: string
+    verificationUri: string
+  }) => void | Promise<void>
 }): Promise<DeviceLoginResult> {
   const code = await requestDeviceCode()
   const client = resolveAssistsMcpClient(options?.client)
   const verificationUri = withClientQuery(code.verification_uri, client)
+  console.error(
+    `[auth_login] Approve in browser: ${verificationUri} (user_code=${code.user_code})`,
+  )
+  await options?.onVerificationReady?.({
+    userCode: code.user_code,
+    verificationUri,
+  })
   const shouldOpen = options?.openBrowser !== false
   if (shouldOpen) {
     openBrowser(verificationUri)
