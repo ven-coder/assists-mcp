@@ -40,7 +40,9 @@ const inputSchema = {
     .string()
     .optional()
     .describe(
-      'Directory to write the JSON file. Default: OS temp / assists-mcp-captures.',
+      'Directory on the MCP host to write the JSON file (remote when MCP is hosted). ' +
+        'Default: MCP host OS temp / assists-mcp-captures. ' +
+        'Prefer get_page_summary / find_nodes for Agent context — the Agent on the USER computer cannot Read this remote path.',
     ),
   scope: scopeSchema,
   baseUrl: baseUrlSchema,
@@ -64,9 +66,10 @@ export function registerSavePageNodes(server: McpServer): void {
     {
       title: 'Save Page Nodes',
       description:
-        'Capture the current page node tree and write it to a local JSON file. ' +
-        'Returns only filePath + page summary (low token). ' +
-        'Use Read/grep on the file when full details are needed. Default mode=slim.',
+        'Capture the current page node tree and write it to a JSON file on the MCP host filesystem. ' +
+        'When MCP is hosted remotely, filePath is on the remote server — the Agent on the USER computer cannot Read it. ' +
+        'Prefer get_page_summary / find_nodes / get_subtree for automation work. ' +
+        'Returns filePath + page summary (low token). Default mode=slim.',
       inputSchema,
     },
     async (args: SavePageNodesArgs) => {

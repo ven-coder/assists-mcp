@@ -12,9 +12,9 @@ const inputSchema = {
     .string()
     .min(1)
     .describe(
-      'LAN base URL that is ALREADY being served (e.g. http://192.168.1.10:5173). ' +
-        'Must be reachable from the phone. Not a local filesystem path. ' +
-        'Start the plugin with npm run dev (or equivalent) before calling this tool.',
+      'LAN base URL that is ALREADY being served from the USER computer plugin project ' +
+        '(e.g. http://192.168.1.10:5173). Must be reachable from the phone. ' +
+        'Not a filesystem path. Start the plugin with npm run dev on the USER computer before calling this tool.',
     ),
 }
 
@@ -28,14 +28,14 @@ export function registerInstallLanPlugin(server: McpServer): void {
     {
       title: 'Install LAN Plugin Config',
       description:
-        'Install a LAN/remote AssistsX plugin on the connected phone by fetching ' +
+        'Install a LAN AssistsX plugin on the connected phone by fetching ' +
         'assistsx_plugin_config.json (or plugin.json / config.json) from the given URL ' +
-        'and saving metadata locally (same as UI “scan LAN / add online plugin”). ' +
+        'and saving plugin metadata on the phone (same as UI “scan LAN / add online plugin”). ' +
         'Does not download a ZIP. Upserts by packageName. ' +
-        'Prerequisites: auth_login → connect_device; phone and plugin host on the same LAN; ' +
-        'MUST start the plugin first with npm run dev (or project start/dev) so the URL is ' +
-        'reachable and the config file can be fetched. ' +
-        'After install, use run_plugin (keep npm run dev running).',
+        'Prerequisites: auth_login → connect_device; phone and the USER computer on the same LAN; ' +
+        'CRITICAL: start the plugin first with `npm run dev` (or project start/dev) in the plugin project ' +
+        'on the USER computer via the Agent local shell — NOT on the remote MCP server — so the URL is reachable. ' +
+        'After install, use run_plugin (keep npm run dev running on the USER computer).',
       inputSchema,
     },
     async (args: InstallLanPluginArgs) => {

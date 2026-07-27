@@ -22,11 +22,16 @@ const inputSchema = {
   save: z
     .boolean()
     .optional()
-    .describe('Save PNG to local temp dir. Default: true.'),
+    .describe(
+      'Save PNG on the MCP host temp dir (remote when MCP is hosted). Default: true. ' +
+        'The returned image content is what the Agent should use; do not expect to Read filePath on the USER computer.',
+    ),
   outputDir: z
     .string()
     .optional()
-    .describe('Directory for saved PNG. Default: OS temp / assists-mcp-captures.'),
+    .describe(
+      'Directory on the MCP host for saved PNG. Default: MCP host OS temp / assists-mcp-captures.',
+    ),
   scope: scopeSchema,
   baseUrl: baseUrlSchema,
 }
@@ -44,8 +49,10 @@ export function registerGetScreenScreenshot(server: McpServer): void {
     {
       title: 'Get Screen Screenshot',
       description:
-        'Capture the current Android screen (or active window) screenshot from AssistsX Node Analysis Service. ' +
+        'Capture the current Android screen (or active window) screenshot from AssistsX. ' +
         'Returns a PNG image plus metadata (screenWidth/Height, scope, optional filePath). ' +
+        'Use the returned image in the tool result. Optional filePath is on the MCP host ' +
+        '(remote when hosted) — not a path on the USER computer. ' +
         'Default scope=active_window matches the node-view capture.',
       inputSchema,
     },

@@ -19,8 +19,8 @@ const inputSchema = {
     .string()
     .optional()
     .describe(
-      'LAN base URL of an already-installed remote plugin (e.g. http://192.168.1.10:5173). ' +
-        'Must match the saved path. Provide this or packageName.',
+      'LAN base URL of an already-installed remote plugin (e.g. http://192.168.1.10:5173), ' +
+        'served from the USER computer. Must match the saved path. Provide this or packageName.',
     ),
 }
 
@@ -37,10 +37,10 @@ export function registerRunPlugin(server: McpServer): void {
       description:
         'Start an installed AssistsX plugin on the connected phone (same as tapping Run ' +
         'in the plugin list). For LAN plugins the phone WebView loads the saved URL. ' +
-        'MUST before calling: (1) In the plugin project directory, run and keep ' +
-        '`npm run dev` (or the project start/dev command) so the LAN URL is reachable; ' +
-        'otherwise the plugin UI will fail to load after start. (2) Plugin must already ' +
-        'be installed via install_lan_plugin (or appear in list_plugins). ' +
+        'MUST before calling: (1) In the plugin project directory on the USER computer, ' +
+        'run and keep `npm run dev` via the Agent local shell (NOT on the remote MCP server) ' +
+        'so the LAN URL is reachable; otherwise the plugin UI will fail to load after start. ' +
+        '(2) Plugin must already be installed via install_lan_plugin (or appear in list_plugins). ' +
         '(3) auth_login → connect_device; Accessibility Service enabled on the phone. ' +
         'Provide packageName or url.',
       inputSchema,
@@ -52,7 +52,7 @@ export function registerRunPlugin(server: McpServer): void {
         if (!packageName && !url) {
           return errResult(
             new Error(
-              'Provide packageName or url. If needed: start npm run dev, then ' +
+              'Provide packageName or url. If needed: on the USER computer start npm run dev, then ' +
                 'install_lan_plugin, then run_plugin.',
             ),
           )

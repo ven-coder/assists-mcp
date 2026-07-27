@@ -15,7 +15,10 @@ export function registerAuthStatus(server: McpServer): void {
       title: 'Assists auth status',
       description:
         'Return assists-server sign-in and subscription status for MCP cloud relay ' +
-        '(credentials are scoped to this MCP session).',
+        '(credentials are scoped to this MCP session). ' +
+        'After auth_login, poll this until authenticated=true. ' +
+        'The user approves in the browser that the Agent opened on the USER computer ' +
+        '(not on the remote MCP server).',
       inputSchema: {},
     },
     async () => {

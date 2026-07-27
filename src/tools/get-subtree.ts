@@ -60,7 +60,7 @@ export function registerGetSubtree(server: McpServer): void {
       title: 'Get Subtree',
       description:
         'Fetch a subtree by path (e.g. "0/1/2" from find_nodes) or exact viewId. ' +
-        'Use after get_page_summary / find_nodes to inspect a local region without the full page tree. ' +
+        'Use after get_page_summary / find_nodes to inspect a screen region without the full page tree. ' +
         'Default mode=slim with maxDepth=6.',
       inputSchema,
     },

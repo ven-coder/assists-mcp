@@ -24,19 +24,30 @@ npm run build
 npm run dev
 ```
 
+## 传输模式：stdio（本机）vs HTTP（远端）
+
+| 模式 | MCP 进程跑在哪 | Cursor 怎么配 | 凭证 |
+|------|----------------|---------------|------|
+| **stdio** | **用户本机**（Cursor 拉起的本地子进程） | `command` + `args` 指向本机 `dist/index.js` | `~/.assists-mcp/credentials.json` |
+| **http** | **远端**（家用 Docker / 公网托管） | `url` 如 `https://admin.assists.cn/mcp` | 每个 HTTP session 内存，互不串号 |
+
+stdio **就是本地模式**（开发联调用）；**线上生产是 HTTP 远端托管**。  
+远端 MCP **没有用户桌面、也没有用户项目目录**：授权开浏览器、`npx` / `npm run dev` 等都必须由 Agent 在**用户电脑**上执行。
+
 ## 推荐用法（云端中继）
 
 1. 手机开启 **云端 MCP 连接**，并设为当前 MCP 设备  
-2. Agent 调用 `auth_login` → 浏览器批准 user code  
-3. `scan_devices`（云端设备列表）→ `connect_device`（激活设备）  
-4. 之后使用 `get_page_summary` / `find_nodes` 等工具（经 `POST /api/mcp/relay`）
+2. Agent 调用 `auth_login` → **立刻**拿到 `verificationUri`  
+3. **Agent 在用户本机**用默认浏览器打开该链接（macOS `open "<uri>"`），用户批准  
+4. Agent 轮询 `auth_status` 直至 `authenticated=true`  
+5. `scan_devices` → `connect_device` → `get_page_summary` / `find_nodes` 等  
 
 ### 连接相关工具
 
 | 工具 | 说明 |
 |------|------|
-| `auth_status` | 查看登录与订阅状态 |
-| `auth_login` | 设备码登录；stdio 落盘，HTTP 仅存当前 session 内存 |
+| `auth_status` | 查看登录与订阅状态；登录后轮询至 `authenticated=true` |
+| `auth_login` | 设备码登录；**立即返回** `verificationUri`，由 Agent 在用户本机打开 |
 | `auth_logout` | 清除本 session 凭证 |
 | `scan_devices` | 列出 assists-server 上的设备 |
 | `connect_device` | 按 `deviceId` / `deviceName` / `index` 激活设备 |
@@ -47,8 +58,8 @@ npm run dev
 
 | 传输 | 凭证存储 | 说明 |
 |------|----------|------|
-| `stdio` | `~/.assists-mcp/credentials.json` | 本地 Cursor 子进程；重启可复用登录 |
-| `http` | 每个 Streamable HTTP session 独立内存 | 公网托管时多用户互不串号；session 关闭即清除 |
+| `stdio`（本机） | `~/.assists-mcp/credentials.json` | Cursor 本地子进程；重启可复用登录 |
+| `http`（远端） | 每个 Streamable HTTP session 独立内存 | 公网托管多用户互不串号；session 关闭即清除 |
 
 ## 环境变量
 
@@ -57,7 +68,7 @@ npm run dev
 | 变量 | 说明 | 默认值 |
 |------|------|--------|
 | `ASSISTS_SERVER_URL` | assists-server 根地址 | `http://127.0.0.1:3001` |
-| `ASSISTS_MCP_TRANSPORT` | MCP 传输：`stdio`（Cursor 本地）或 `http`（公网托管） | `stdio` |
+| `ASSISTS_MCP_TRANSPORT` | MCP 传输：`stdio`（**本机** Cursor 子进程）或 `http`（**远端**公网托管） | `stdio` |
 | `ASSISTS_MCP_HTTP_PORT` | `TRANSPORT=http` 时监听端口 | `3100` |
 | `ASSISTS_MCP_CLIENT` | 授权完成后引导跳回的宿主：`cursor` / `opencode` / `claude`（CLI） / `claude-desktop` | （无；也可由 `auth_login` 参数或环境推断） |
 
@@ -65,11 +76,11 @@ npm run dev
 
 Relay 映射：`get_data_paths` → `get_text` / `get_image`；`js_run`；`plugin_logs`；`plugin_install`；`plugin_list`；`plugin_run`。
 
-`create_assistsx_vue` **不写盘**：只返回本机应执行的 `npx create-assistsx-vue@latest …` 命令说明，由 Agent 在用户本机 shell 中自行执行。
+`create_assistsx_vue` **不写盘**：只返回应在**用户电脑** Agent shell 中执行的 `npx create-assistsx-vue@latest …` 命令说明（MCP 在远端，不能代跑 npx）。
 
 ## Cursor MCP 配置示例
 
-**cloud + stdio（联调 assists-server）**
+**cloud + stdio（本机进程，联调 assists-server）**
 
 ```json
 {
@@ -85,7 +96,7 @@ Relay 映射：`get_data_paths` → `get_text` / `get_image`；`js_run`；`plugi
 }
 ```
 
-**cloud + HTTP（公网托管 MCP，付费用户远程连接）**
+**cloud + HTTP（远端托管 MCP；Agent 须在用户本机打开授权链接）**
 
 在项目根配置 `.env`（见 `.env.example`）：
 
@@ -113,13 +124,13 @@ npm start
 }
 ```
 
-HTTP 模式下 `auth_login` 默认不在服务器上打开浏览器；请在用户本机打开返回的 `verificationUri` 完成授权。每个客户端 session 的登录态相互隔离。
+HTTP（远端）下 `auth_login` **立即**返回 `verificationUri` + `agentAction`：Agent 必须在**用户本机**执行 `open` / `start` / `xdg-open`，不要让 MCP 服务器开浏览器。每个客户端 session 的登录态相互隔离。
 
 ### Docker（公网同域示例）
 
 ```bash
 # 本机构建推送 ACR（需已 docker login）
-./build-push-aliyun.sh 0.7.0
+./build-push-aliyun.sh 0.7.1
 
 # 家用机
 docker run -d --name assists-mcp --restart unless-stopped \
@@ -129,7 +140,7 @@ docker run -d --name assists-mcp --restart unless-stopped \
   -e ASSISTS_MCP_HTTP_PORT=3100 \
   -e ASSISTS_SERVER_URL=http://host.docker.internal:3001 \
   -e ASSISTS_MCP_CLIENT=cursor \
-  crpi-yqabni7g6epq6jtl.cn-guangzhou.personal.cr.aliyuncs.com/assists/assists-mcp:0.7.0
+  crpi-yqabni7g6epq6jtl.cn-guangzhou.personal.cr.aliyuncs.com/assists/assists-mcp:0.7.1
 ```
 
 对外经 nginx 反代后：`https://admin.assists.cn/mcp`。
@@ -147,7 +158,7 @@ docker run -d --name assists-mcp --restart unless-stopped \
 
 ### 局域网插件开发（安装 / 运行）
 
-1. **`create_assistsx_vue`**（如需脚手架）→ 按返回的 `shell` / `command` 在本机执行 `npx`，再在项目目录保持 **`npm run dev`**，记下局域网 URL（如 `http://192.168.x.x:5173`）  
+1. **`create_assistsx_vue`**（如需脚手架）→ 按返回的 `shell` / `command` 在**用户电脑** Agent shell 执行 `npx`（不要在 MCP 服务器上跑），再在项目目录保持 **`npm run dev`**，记下局域网 URL（如 `http://192.168.x.x:5173`）  
 2. **`install_lan_plugin`** — 手机拉取配置并保存（URL 必须当时已可访问）  
 3. **`list_plugins`**（可选）— 确认 `packageName`  
 4. **`run_plugin`** — 启动插件；**须保持 `npm run dev` 运行**，否则手机打不开局域网页面  

@@ -1,5 +1,5 @@
 /**
- * MCP 设备码登录：POST device/code → 打开浏览器 → 轮询 device/token
+ * MCP 设备码登录：POST device/code →（可选本机打开浏览器）→ 轮询 device/token
  */
 
 import { spawn } from 'node:child_process'
@@ -24,10 +24,22 @@ export type DeviceLoginResult = {
   verificationUri: string
 }
 
+export type DeviceLoginStarted = {
+  userCode: string
+  verificationUri: string
+  expiresIn: number
+  /** 后台轮询完成（或失败）的 Promise；调用方通常不 await */
+  completion: Promise<DeviceLoginResult>
+}
+
 const POLL_INTERVAL_MS = 2000
 const MAX_POLL_MS = 10 * 60 * 1000
 
-function openBrowser(url: string): void {
+/**
+ * 在 MCP 进程所在机器打开默认浏览器。
+ * 仅 stdio（本机子进程）有意义；HTTP 远端容器内调用无效。
+ */
+export function openLocalBrowser(url: string): void {
   const platform = process.platform
   let cmd: string
   let args: string[]
@@ -45,7 +57,7 @@ function openBrowser(url: string): void {
     const child = spawn(cmd, args, { detached: true, stdio: 'ignore' })
     // spawn 异步 error（如容器内无 xdg-open）必须监听，否则会拖垮整个 MCP 进程
     child.on('error', () => {
-      // 忽略：仍可通过 verification_uri 手动打开
+      // 忽略：仍可通过 verification_uri 由 Agent 在用户本机打开
     })
     child.unref()
   } catch {
@@ -154,18 +166,18 @@ function withClientQuery(
 }
 
 /**
- * 完整设备码登录流程
+ * 创建设备码并立刻返回授权链接；token 轮询在后台进行。
+ * Agent 必须在用户本机用默认浏览器打开 verificationUri（勿依赖远端 MCP 进程开浏览器）。
  */
-export async function runDeviceLogin(options?: {
-  openBrowser?: boolean
-  /** cursor | opencode | claude | claude-desktop；不传则读 ASSISTS_MCP_CLIENT / 环境推断 */
+export async function startDeviceLogin(options?: {
+  /** 仅当 MCP 跑在用户本机（stdio）时有效 */
+  openBrowserInMcpProcess?: boolean
   client?: string | null
-  /** 拿到授权链接后立刻回调（HTTP 场景需提前展示给用户） */
   onVerificationReady?: (info: {
     userCode: string
     verificationUri: string
   }) => void | Promise<void>
-}): Promise<DeviceLoginResult> {
+}): Promise<DeviceLoginStarted> {
   const code = await requestDeviceCode()
   const client = resolveAssistsMcpClient(options?.client)
   const verificationUri = withClientQuery(code.verification_uri, client)
@@ -176,18 +188,52 @@ export async function runDeviceLogin(options?: {
     userCode: code.user_code,
     verificationUri,
   })
-  const shouldOpen = options?.openBrowser !== false
-  if (shouldOpen) {
-    openBrowser(verificationUri)
+
+  if (options?.openBrowserInMcpProcess) {
+    openLocalBrowser(verificationUri)
   }
 
-  const tokens = await pollDeviceToken(code.device_code)
-  await getAuthStore().save(tokens.token, tokens.refreshToken)
+  // 捕获当前 session 的 AuthStore，避免后台任务脱离 ALS
+  const store = getAuthStore()
+  const completion = (async (): Promise<DeviceLoginResult> => {
+    const tokens = await pollDeviceToken(code.device_code)
+    await store.save(tokens.token, tokens.refreshToken)
+    return {
+      accessToken: tokens.token,
+      refreshToken: tokens.refreshToken,
+      userCode: code.user_code,
+      verificationUri,
+    }
+  })()
+
+  completion.catch((err) => {
+    const msg = err instanceof Error ? err.message : String(err)
+    console.error(`[auth_login] Background poll failed: ${msg}`)
+  })
 
   return {
-    accessToken: tokens.token,
-    refreshToken: tokens.refreshToken,
     userCode: code.user_code,
     verificationUri,
+    expiresIn: code.expires_in,
+    completion,
   }
+}
+
+/**
+ * 完整设备码登录（阻塞至批准）。主要用于 stdio 本机场景。
+ */
+export async function runDeviceLogin(options?: {
+  openBrowser?: boolean
+  client?: string | null
+  onVerificationReady?: (info: {
+    userCode: string
+    verificationUri: string
+  }) => void | Promise<void>
+}): Promise<DeviceLoginResult> {
+  const started = await startDeviceLogin({
+    openBrowserInMcpProcess: options?.openBrowser !== false,
+    client: options?.client,
+    onVerificationReady: options?.onVerificationReady,
+  })
+  return started.completion
 }

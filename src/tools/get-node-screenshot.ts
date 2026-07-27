@@ -43,11 +43,16 @@ const inputSchema = {
   save: z
     .boolean()
     .optional()
-    .describe('Save cropped PNG to local temp dir. Default: true.'),
+    .describe(
+      'Save cropped PNG on the MCP host temp dir (remote when MCP is hosted). Default: true. ' +
+        'Use the returned image content; do not expect to Read filePath on the USER computer.',
+    ),
   outputDir: z
     .string()
     .optional()
-    .describe('Directory for saved PNG. Default: OS temp / assists-mcp-captures.'),
+    .describe(
+      'Directory on the MCP host for saved PNG. Default: MCP host OS temp / assists-mcp-captures.',
+    ),
   scope: scopeSchema,
   baseUrl: baseUrlSchema,
 }
@@ -71,7 +76,8 @@ export function registerGetNodeScreenshot(server: McpServer): void {
       description:
         'Capture the current page once, locate a node by path/viewId/text, and return a PNG cropped to that node bounds. ' +
         'For scope=active_window, subtracts the root window origin because the screenshot is already window-cropped. ' +
-        'Use after find_nodes to visually verify a selector region.',
+        'Use the returned image to visually verify a selector. Optional filePath is on the MCP host ' +
+        '(remote when hosted), not on the USER computer.',
       inputSchema,
     },
     async (args: GetNodeScreenshotArgs) => {

@@ -12,9 +12,9 @@ export function registerAuthLogout(server: McpServer): void {
     {
       title: 'Assists cloud logout',
       description:
-        'Clear stored assists-server credentials for this MCP session ' +
-        '(stdio: ~/.assists-mcp/credentials.json; HTTP: in-memory session only). ' +
-        'Cloud relay tools will require auth_login again.',
+        'Clear assists-server credentials for this MCP session (remote HTTP: in-memory only). ' +
+        'Cloud relay tools will require auth_login again. ' +
+        'After logout, the Agent must open a new verificationUri on the USER computer to sign in.',
       inputSchema: {},
     },
     async () => {

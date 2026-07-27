@@ -80,4 +80,4 @@ export function resolveAssistsMcpClient(
   return null
 }
 
-export const PACKAGE_VERSION = '0.7.0'
+export const PACKAGE_VERSION = '0.7.1'
