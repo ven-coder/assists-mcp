@@ -22,9 +22,59 @@ type SoybeanEnvelope<T> = {
 
 const SESSION_REPLACED = 'SESSION_REPLACED'
 const SUBSCRIPTION_EXPIRED = 'SUBSCRIPTION_EXPIRED'
+const SESSION_ACCESS_TOKEN_HEADER = 'x-assists-access-token'
+const SESSION_REFRESH_TOKEN_HEADER = 'x-assists-refresh-token'
 
 /** 按 AuthStore 隔离 refresh，避免多 session 互相阻塞/污染 */
 const refreshChains = new WeakMap<AuthStore, Promise<unknown>>()
+const tokenSaveChains = new WeakMap<AuthStore, Promise<void>>()
+
+function getJwtExp(token: string): number | null {
+  try {
+    const payloadPart = token.split('.')[1]
+    if (!payloadPart) return null
+    const payload = JSON.parse(
+      Buffer.from(payloadPart, 'base64url').toString('utf8'),
+    ) as { exp?: unknown }
+    return typeof payload.exp === 'number' ? payload.exp : null
+  } catch {
+    return null
+  }
+}
+
+async function saveTokenPairIfNewer(
+  store: AuthStore,
+  accessToken: string,
+  refreshToken: string,
+): Promise<boolean> {
+  if (!accessToken || !refreshToken) return false
+  let saved = false
+  const previous = tokenSaveChains.get(store) ?? Promise.resolve()
+  const currentSave = previous.catch(() => undefined).then(async () => {
+    const current = await store.load()
+    const nextExp = getJwtExp(refreshToken)
+    const currentExp = current?.refreshToken
+      ? getJwtExp(current.refreshToken)
+      : null
+    if (nextExp !== null && currentExp !== null && nextExp < currentExp) {
+      return
+    }
+    await store.save(accessToken, refreshToken)
+    saved = true
+  })
+  tokenSaveChains.set(store, currentSave)
+  await currentSave
+  return saved
+}
+
+async function saveRotatedTokens(
+  store: AuthStore,
+  response: Response,
+): Promise<void> {
+  const accessToken = response.headers.get(SESSION_ACCESS_TOKEN_HEADER) ?? ''
+  const refreshToken = response.headers.get(SESSION_REFRESH_TOKEN_HEADER) ?? ''
+  await saveTokenPairIfNewer(store, accessToken, refreshToken)
+}
 
 function normalizeBaseUrl(baseUrl?: string): string {
   return (baseUrl ?? getAssistsServerUrl()).replace(/\/+$/, '')
@@ -63,10 +113,11 @@ async function refreshAccessToken(
     )
   }
 
-  await store.save(body.data.token, body.data.refreshToken)
+  await saveTokenPairIfNewer(store, body.data.token, body.data.refreshToken)
+  const saved = await store.load()
   return {
-    accessToken: body.data.token,
-    refreshToken: body.data.refreshToken,
+    accessToken: saved?.accessToken ?? body.data.token,
+    refreshToken: saved?.refreshToken ?? body.data.refreshToken,
   }
 }
 
@@ -131,12 +182,14 @@ export async function serverFetch(
 
   let token = init.skipAuth ? null : await getAccessToken(store)
   let response = await doFetch(token)
+  await saveRotatedTokens(store, response)
 
   if (!init.skipAuth && !init.noRefresh && shouldRetryAuth(response.status)) {
     const refreshed = await refreshOnce(store)
     if (refreshed) {
       token = refreshed
       response = await doFetch(token)
+      await saveRotatedTokens(store, response)
     }
   }
 
