@@ -6,7 +6,7 @@
       "request": "launch",
       "name": "assists-mcp",
       "program": "${workspaceFolder}/dist/index.js",
-      "preLaunchTask": "npm: build",
+      "preLaunchTask": "prepare assists-mcp debug",
       "cwd": "${workspaceFolder}",
       "console": "integratedTerminal",
       "internalConsoleOptions": "neverOpen",

@@ -2,6 +2,22 @@
   "version": "2.0.0",
   "tasks": [
     {
+      "type": "shell",
+      "label": "free assists-mcp port",
+      "command": "/bin/sh",
+      "args": [
+        "-c",
+        "pids=\"$(lsof -tiTCP:3100 -sTCP:LISTEN)\"; if [ -z \"$pids\" ]; then exit 0; fi; echo \"Stopping process(es) listening on port 3100: $pids\"; kill $pids; for attempt in 1 2 3 4 5 6 7 8 9 10; do if ! lsof -tiTCP:3100 -sTCP:LISTEN >/dev/null; then exit 0; fi; sleep 0.2; done; echo \"Port 3100 is still occupied after stopping process(es): $pids\" >&2; exit 1"
+      ],
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "silent",
+        "panel": "shared",
+        "showReuseMessage": false,
+        "clear": false
+      }
+    },
+    {
       "type": "npm",
       "script": "build",
       "group": "build",
@@ -13,6 +29,12 @@
         "showReuseMessage": false,
         "clear": false
       }
+    },
+    {
+      "label": "prepare assists-mcp debug",
+      "dependsOrder": "sequence",
+      "dependsOn": ["free assists-mcp port", "npm: build"],
+      "problemMatcher": []
     }
   ]
 }
