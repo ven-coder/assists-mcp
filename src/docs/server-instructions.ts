@@ -28,9 +28,10 @@ This server embeds assistsx-js developer docs as MCP resources (scheme assistsx-
 
 When the workspace appears to use assistsx-js, proactively consult docs before writing or changing automation code:
 1. Detect signals: package.json "assistsx-js"; imports from "assistsx-js"; create-assistsx-vue plugins; APIs above.
-2. Call search_assistsx_docs with a short focused query (optional tag/api filters).
-3. resources/read only 1–3 returned uris. Do NOT list/read the entire docs corpus.
-4. Then implement or fix code using the retrieved docs.
+2. Ensure auth_login completed with an active subscription (docs require the same auth as device tools).
+3. Call search_assistsx_docs with a short focused query (optional tag/api filters).
+4. resources/read only 1–3 returned uris. Do NOT list/read the entire docs corpus.
+5. Then implement or fix code using the retrieved docs.
 
 ## Device automation tools
 

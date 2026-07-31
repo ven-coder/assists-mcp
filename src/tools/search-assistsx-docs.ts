@@ -4,6 +4,7 @@
 
 import { z } from 'zod'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import { ensureAuthAndSubscription } from '../auth/ensure-auth.js'
 import { getDocsIndex } from '../docs/load-docs-index.js'
 import { searchDocs } from '../docs/search-docs.js'
 import { errResult, okResult } from '../utils/mcp-response.js'
@@ -57,6 +58,7 @@ export function registerSearchAssistsxDocs(server: McpServer): void {
         '设备/device, 节点/node, 控件, 选择器, Step, screenshot/截图, findById, findByTags, ' +
         'gesture/手势, 插件/plugin, create-assistsx-vue; or package.json / imports of "assistsx-js". ' +
         'Also for Step.run/next/repeat, selectors, screen capture API questions. ' +
+        'Requires auth_login and an active subscription (same as device relay). ' +
         'Workflow: (1) search with a short query (optional tag/api); ' +
         '(2) resources/read only 1–3 hit uris; (3) then write code. ' +
         'Returns metadata only — NOT full markdown. ' +
@@ -65,6 +67,7 @@ export function registerSearchAssistsxDocs(server: McpServer): void {
     },
     async (args: SearchAssistsxDocsArgs) => {
       try {
+        await ensureAuthAndSubscription()
         const hits = searchDocs(index, {
           query: args.query,
           tag: args.tag,

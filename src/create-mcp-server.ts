@@ -88,8 +88,8 @@ function createAssistsMcpServer(store: AuthStore): McpServer {
   registerRunPlugin(server)
   registerCreateAssistsxVue(server)
 
-  // 嵌入的 assistsx-js 文档（无 embedded-docs 时跳过）
-  registerDocsResources(server)
+  // 嵌入的 assistsx-js 文档（无 embedded-docs 时跳过；访问需登录+订阅）
+  registerDocsResources(server, store)
   registerSearchAssistsxDocs(server)
 
   return server

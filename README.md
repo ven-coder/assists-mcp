@@ -175,7 +175,9 @@ MCP 内嵌私有文档仓 [`assistsx-js-docs`](https://github.com/ven-coder/assi
 | Resources | URI：`assistsx-docs://{sdkVersion}/{id}`（如 `assistsx-docs://0.2.5/core.assistsx-api`）；`list` 元数据，`read` 按 **id** 返回正文（第一版不校验 version） |
 | `search_assistsx_docs` | 轻量检索；只返回 `uri` / `title` / `summary` 等，**不含全文** |
 
-推荐 Agent 路径：先 `search_assistsx_docs` → 再 `resources/read` 取需要的几篇。
+文档 list / read / 检索与真机中继相同，需先 `auth_login` 且订阅有效。
+
+推荐 Agent 路径：先登录 → `search_assistsx_docs` → 再 `resources/read` 取需要的几篇。
 
 MCP `initialize` 会下发 `instructions`（软引导）：出现 AIS / 设备 / 节点 / AssistsX / Step 等关键词，或工作区使用 `assistsx-js` 时，优先 `search_assistsx_docs` → 按需 `resources/read`（勿全量读取）；查真机界面则走设备类工具。
 

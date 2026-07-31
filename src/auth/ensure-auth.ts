@@ -66,7 +66,7 @@ export async function ensureAuthAndSubscription(): Promise<void> {
   }
   if (!status.subscriptionActive) {
     throw new Error(
-      'Subscription expired. Renew your plan to use cloud MCP relay.',
+      'Subscription expired. Renew your plan to use cloud MCP features (device relay and docs).',
     )
   }
 }
