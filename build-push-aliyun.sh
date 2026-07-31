@@ -37,6 +37,9 @@ else
   docker buildx use "$BUILDER"
 fi
 
+echo "[INFO] 同步 assistsx-js-docs -> embedded-docs ..."
+bash "$SCRIPT_DIR/scripts/sync-docs.sh"
+
 echo "[INFO] 构建并推送: ${FULL_IMAGE} (${PLATFORM})"
 docker buildx build \
   --platform "$PLATFORM" \

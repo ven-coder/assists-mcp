@@ -7,5 +7,7 @@ dist
 .DS_Store
 scripts
 *.md
+!embedded-docs/
+!embedded-docs/**
 .vscode
 .cursor

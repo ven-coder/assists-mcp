@@ -71,6 +71,8 @@ stdio **就是本地模式**（开发联调用）；**线上生产是 HTTP 远�
 | `ASSISTS_MCP_TRANSPORT` | MCP 传输：`stdio`（**本机** Cursor 子进程）或 `http`（**远端**公网托管） | `stdio` |
 | `ASSISTS_MCP_HTTP_PORT` | `TRANSPORT=http` 时监听端口 | `3100` |
 | `ASSISTS_MCP_CLIENT` | 授权完成后引导跳回的宿主：`cursor` / `opencode` / `claude`（CLI） / `claude-desktop` | （无；也可由 `auth_login` 参数或环境推断） |
+| `ASSISTS_MCP_DOCS_ROOT` | 嵌入文档根目录（含 `docs.config.json` 与 `docs/`） | `<cwd>/embedded-docs` |
+| `ASSISTSX_JS_DOCS_PATH` | `npm run docs:sync` 时的文档仓路径 | `<repo>/../../assistsx-js-docs` |
 
 节点/截图/JS/日志一律经 `POST /api/mcp/relay` 转发至已激活的在线设备。不支持局域网发现与 `ASSISTS_NODE_SERVICE_URL`。
 
@@ -164,9 +166,34 @@ docker run -d --name assists-mcp --restart unless-stopped \
 4. **`run_plugin`** — 启动插件；**须保持 `npm run dev` 运行**，否则手机打不开局域网页面  
 5. **`get_plugin_logs`** — 查看运行日志  
 
+## assistsx-js 文档 Resources
+
+MCP 内嵌私有文档仓 [`assistsx-js-docs`](https://github.com/ven-coder/assistsx-js) 的 Markdown（构建时拷贝，不随公开 npm 发布）。
+
+| 能力 | 说明 |
+|------|------|
+| Resources | URI：`assistsx-docs://{sdkVersion}/{id}`（如 `assistsx-docs://0.2.5/core.assistsx-api`）；`list` 元数据，`read` 按 **id** 返回正文（第一版不校验 version） |
+| `search_assistsx_docs` | 轻量检索；只返回 `uri` / `title` / `summary` 等，**不含全文** |
+
+推荐 Agent 路径：先 `search_assistsx_docs` → 再 `resources/read` 取需要的几篇。
+
+MCP `initialize` 会下发 `instructions`（软引导）：出现 AIS / 设备 / 节点 / AssistsX / Step 等关键词，或工作区使用 `assistsx-js` 时，优先 `search_assistsx_docs` → 按需 `resources/read`（勿全量读取）；查真机界面则走设备类工具。
+
+### 本地同步文档
+
+```bash
+# 可选：ASSISTSX_JS_DOCS_PATH=/path/to/assistsx-js-docs
+npm run docs:sync
+npm run dev
+```
+
+也可不 sync，直接把 `ASSISTS_MCP_DOCS_ROOT` 指到文档仓根目录。
+
+发布镜像时 `./build-push-aliyun.sh <tag>` 会在 docker build 前强制 `docs:sync`；镜像内必须包含 `embedded-docs/`。
+
 ## 工具一览（节点）
 
-见各 `src/tools/*.ts` 注册说明。常用：`get_page_summary`、`find_nodes`、`get_subtree`、`get_current_page_nodes`、`get_node_screenshot`、`get_screen_screenshot`、`save_page_nodes`、`execute_js`、`get_plugin_logs`、`install_lan_plugin`、`list_plugins`、`run_plugin`、`create_assistsx_vue`。
+见各 `src/tools/*.ts` 注册说明。常用：`get_page_summary`、`find_nodes`、`get_subtree`、`get_current_page_nodes`、`get_node_screenshot`、`get_screen_screenshot`、`save_page_nodes`、`execute_js`、`get_plugin_logs`、`install_lan_plugin`、`list_plugins`、`run_plugin`、`create_assistsx_vue`、`search_assistsx_docs`。
 
 ## 调用链路
 

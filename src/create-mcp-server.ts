@@ -26,6 +26,9 @@ import { registerRunPlugin } from './tools/run-plugin.js'
 import { registerAuthStatus } from './tools/auth-status.js'
 import { registerAuthLogin } from './tools/auth-login.js'
 import { registerAuthLogout } from './tools/auth-logout.js'
+import { registerSearchAssistsxDocs } from './tools/search-assistsx-docs.js'
+import { registerDocsResources } from './docs/register-docs-resources.js'
+import { ASSISTS_MCP_INSTRUCTIONS } from './docs/server-instructions.js'
 import { instrumentToolCallLogging } from './utils/tool-call-logger.js'
 
 type RegisterTool = McpServer['registerTool']
@@ -48,10 +51,15 @@ function bindAuthStoreToToolHandlers(
 }
 
 function createAssistsMcpServer(store: AuthStore): McpServer {
-  const server = new McpServer({
-    name: 'assists-mcp',
-    version: PACKAGE_VERSION,
-  })
+  const server = new McpServer(
+    {
+      name: 'assists-mcp',
+      version: PACKAGE_VERSION,
+    },
+    {
+      instructions: ASSISTS_MCP_INSTRUCTIONS,
+    },
+  )
 
   // 先绑定 AuthStore，再包装上报（上报用闭包 store，不依赖 ALS）
   bindAuthStoreToToolHandlers(server, store)
@@ -79,6 +87,10 @@ function createAssistsMcpServer(store: AuthStore): McpServer {
   registerListPlugins(server)
   registerRunPlugin(server)
   registerCreateAssistsxVue(server)
+
+  // 嵌入的 assistsx-js 文档（无 embedded-docs 时跳过）
+  registerDocsResources(server)
+  registerSearchAssistsxDocs(server)
 
   return server
 }

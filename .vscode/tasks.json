@@ -19,6 +19,18 @@
     },
     {
       "type": "npm",
+      "script": "docs:sync",
+      "label": "npm: docs:sync",
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "silent",
+        "panel": "shared",
+        "showReuseMessage": false,
+        "clear": false
+      }
+    },
+    {
+      "type": "npm",
       "script": "build",
       "group": "build",
       "label": "npm: build",
@@ -33,7 +45,7 @@
     {
       "label": "prepare assists-mcp debug",
       "dependsOrder": "sequence",
-      "dependsOn": ["free assists-mcp port", "npm: build"],
+      "dependsOn": ["free assists-mcp port", "npm: docs:sync", "npm: build"],
       "problemMatcher": []
     }
   ]

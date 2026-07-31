@@ -3,6 +3,8 @@
  * 仅支持经 assists-server 云端中继
  */
 
+import path from 'node:path'
+
 export type AssistsMcpTransport = 'stdio' | 'http'
 /** 授权完成后用于跳回的客户端标识 */
 export type AssistsMcpClient =
@@ -81,3 +83,12 @@ export function resolveAssistsMcpClient(
 }
 
 export const PACKAGE_VERSION = '0.7.2'
+
+/** 嵌入的 assistsx-js 文档根目录（含 docs.config.json 与 docs/） */
+export function getEmbeddedDocsRoot(): string {
+  const raw = process.env.ASSISTS_MCP_DOCS_ROOT?.trim()
+  if (raw) {
+    return path.resolve(raw)
+  }
+  return path.join(process.cwd(), 'embedded-docs')
+}
