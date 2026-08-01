@@ -220,7 +220,7 @@ export async function serverFetchJson<T>(
       `HTTP ${response.status}`
     const code = parsed?.code ? ` (${parsed.code})` : ''
     if (parsed?.code === SUBSCRIPTION_EXPIRED) {
-      throw new Error(`Subscription expired${code}. Renew your plan to use cloud relay.`)
+      throw new Error(`会员到期${code}。请续费后继续使用云端中继。`)
     }
     throw new Error(`${message}${code}`)
   }
