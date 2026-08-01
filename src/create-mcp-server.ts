@@ -26,8 +26,10 @@ import { registerRunPlugin } from './tools/run-plugin.js'
 import { registerAuthStatus } from './tools/auth-status.js'
 import { registerAuthLogin } from './tools/auth-login.js'
 import { registerAuthLogout } from './tools/auth-logout.js'
-import { registerSearchAssistsxDocs } from './tools/search-assistsx-docs.js'
+import { registerSearchAssistsxJsDocs } from './tools/search-assistsx-js-docs.js'
+import { registerSearchAssistsDocs } from './tools/search-assists-docs.js'
 import { registerDocsResources } from './docs/register-docs-resources.js'
+import { registerAssistsDocsResources } from './docs/register-assists-docs-resources.js'
 import { ASSISTS_MCP_INSTRUCTIONS } from './docs/server-instructions.js'
 import { instrumentToolCallLogging } from './utils/tool-call-logger.js'
 
@@ -88,9 +90,11 @@ function createAssistsMcpServer(store: AuthStore): McpServer {
   registerRunPlugin(server)
   registerCreateAssistsxVue(server)
 
-  // 嵌入的 assistsx-js 文档（无 embedded-docs 时跳过；访问需登录+订阅）
+  // 嵌入文档语料（目录缺失时跳过；访问需登录+订阅）
   registerDocsResources(server, store)
-  registerSearchAssistsxDocs(server)
+  registerSearchAssistsxJsDocs(server)
+  registerAssistsDocsResources(server, store)
+  registerSearchAssistsDocs(server)
 
   return server
 }

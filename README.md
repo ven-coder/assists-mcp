@@ -71,8 +71,10 @@ stdio **就是本地模式**（开发联调用）；**线上生产是 HTTP 远�
 | `ASSISTS_MCP_TRANSPORT` | MCP 传输：`stdio`（**本机** Cursor 子进程）或 `http`（**远端**公网托管） | `stdio` |
 | `ASSISTS_MCP_HTTP_PORT` | `TRANSPORT=http` 时监听端口 | `3100` |
 | `ASSISTS_MCP_CLIENT` | 授权完成后引导跳回的宿主：`cursor` / `opencode` / `claude`（CLI） / `claude-desktop` | （无；也可由 `auth_login` 参数或环境推断） |
-| `ASSISTS_MCP_DOCS_ROOT` | 嵌入文档根目录（含 `docs.config.json` 与 `docs/`） | `<cwd>/embedded-docs` |
-| `ASSISTSX_JS_DOCS_PATH` | `npm run docs:sync` 时的文档仓路径 | `<repo>/../../assistsx-js-docs` |
+| `ASSISTS_MCP_DOCS_ROOT` | 嵌入的 **assistsx-js-docs** 根目录 | `<cwd>/embedded-docs` |
+| `ASSISTS_MCP_ASSISTS_DOCS_ROOT` | 嵌入的 **assists-docs** 根目录 | `<cwd>/embedded-assists-docs` |
+| `ASSISTSX_JS_DOCS_PATH` | `docs:sync` 时 assistsx-js-docs 源仓路径 | `<repo>/../../assistsx-js-docs` |
+| `ASSISTS_DOCS_PATH` | `docs:sync` 时 assists-docs 源仓路径 | `<repo>/../../assists-docs` |
 
 节点/截图/JS/日志一律经 `POST /api/mcp/relay` 转发至已激活的在线设备。不支持局域网发现与 `ASSISTS_NODE_SERVICE_URL`。
 
@@ -166,36 +168,51 @@ docker run -d --name assists-mcp --restart unless-stopped \
 4. **`run_plugin`** — 启动插件；**须保持 `npm run dev` 运行**，否则手机打不开局域网页面  
 5. **`get_plugin_logs`** — 查看运行日志  
 
-## assistsx-js 文档 Resources
+## 文档 Resources（两套语料）
 
-MCP 内嵌私有文档仓 [`assistsx-js-docs`](https://github.com/ven-coder/assistsx-js) 的 Markdown（构建时拷贝，不随公开 npm 发布）。
+MCP 内嵌两套私有文档（构建时拷贝，不随公开 npm 发布）。**按项目所用库选一套**，不要混用为主语料。
+
+| 语料 | 适用工程 | Search 工具 | Resource URI |
+|------|----------|-------------|--------------|
+| assistsx-js-docs | `assistsx-js` 插件 / Vue 脚手架 | `search_assistsx_js_docs` | `assistsx-js-docs://{sdkVersion}/{id}` |
+| assists-docs | Assists Android（`assists-base` / AssistsCore） | `search_assists_docs` | `assists-docs://{sdkVersion}/{id}` |
 
 | 能力 | 说明 |
 |------|------|
-| Resources | URI：`assistsx-docs://{sdkVersion}/{id}`（如 `assistsx-docs://0.2.5/core.assistsx-api`）；`list` 元数据，`read` 按 **id** 返回正文（第一版不校验 version） |
-| `search_assistsx_docs` | 轻量检索；只返回 `uri` / `title` / `summary` 等，**不含全文** |
+| Resources | `list` 元数据，`read` 按 **id** 返回正文（不校验 version 段） |
+| search_* | 轻量检索；返回 `corpus` / `scheme` / `uri` / `title` / `summary` 等，**不含全文** |
 
 文档 list / read / 检索与真机中继相同，需先 `auth_login` 且订阅有效。
 
-推荐 Agent 路径：先登录 → `search_assistsx_docs` → 再 `resources/read` 取需要的几篇。
+推荐 Agent 路径：先登录 → 按工程信号选择对应 `search_*_docs` → `resources/read` 取 1–3 篇（勿全量读取）。
 
-MCP `initialize` 会下发 `instructions`（软引导）：出现 AIS / 设备 / 节点 / AssistsX / Step 等关键词，或工作区使用 `assistsx-js` 时，优先 `search_assistsx_docs` → 按需 `resources/read`（勿全量读取）；查真机界面则走设备类工具。
+写 JS 插件但需要 Bridge 原生语义时：主语料仍为 assistsx-js-docs；可另用 `search_assists_docs` 查 `web.*`，最多再读 1 篇。
+
+### 迁移说明（破坏性）
+
+| 旧 | 新 |
+|----|-----|
+| `assistsx-docs://` | `assistsx-js-docs://` |
+| `search_assistsx_docs` | `search_assistsx_js_docs` |
+
+旧 scheme / 工具名不再注册。
 
 ### 本地同步文档
 
 ```bash
-# 可选：ASSISTSX_JS_DOCS_PATH=/path/to/assistsx-js-docs
+# 可选：ASSISTSX_JS_DOCS_PATH=... ASSISTS_DOCS_PATH=...
 npm run docs:sync
+npm run docs:verify
 npm run dev
 ```
 
-也可不 sync，直接把 `ASSISTS_MCP_DOCS_ROOT` 指到文档仓根目录。
+也可不 sync，直接用 `ASSISTS_MCP_DOCS_ROOT` / `ASSISTS_MCP_ASSISTS_DOCS_ROOT` 指向各文档仓根目录。
 
-发布镜像时 `./build-push-aliyun.sh <tag>` 会在 docker build 前强制 `docs:sync`；镜像内必须包含 `embedded-docs/`。
+发布镜像时 `./build-push-aliyun.sh <tag>` 会强制 `docs:sync`；镜像内须含 `embedded-docs/` 与 `embedded-assists-docs/`。
 
 ## 工具一览（节点）
 
-见各 `src/tools/*.ts` 注册说明。常用：`get_page_summary`、`find_nodes`、`get_subtree`、`get_current_page_nodes`、`get_node_screenshot`、`get_screen_screenshot`、`save_page_nodes`、`execute_js`、`get_plugin_logs`、`install_lan_plugin`、`list_plugins`、`run_plugin`、`create_assistsx_vue`、`search_assistsx_docs`。
+见各 `src/tools/*.ts` 注册说明。常用：`get_page_summary`、`find_nodes`、`get_subtree`、`get_current_page_nodes`、`get_node_screenshot`、`get_screen_screenshot`、`save_page_nodes`、`execute_js`、`get_plugin_logs`、`install_lan_plugin`、`list_plugins`、`run_plugin`、`create_assistsx_vue`、`search_assistsx_js_docs`、`search_assists_docs`。
 
 ## 调用链路
 

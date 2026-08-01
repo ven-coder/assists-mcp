@@ -1,6 +1,7 @@
 node_modules/
 dist/
 embedded-docs/
+embedded-assists-docs/
 *.log
 .DS_Store
 .env

@@ -1,5 +1,5 @@
 /**
- * 注册 assistsx-js 文档 MCP Resources（需登录 + 有效订阅）
+ * 注册 assistsx-js-docs 文档 MCP Resources（需登录 + 有效订阅）
  */
 
 import {
@@ -20,7 +20,7 @@ export function registerDocsResources(
     return
   }
 
-  const template = new ResourceTemplate('assistsx-docs://{version}/{id}', {
+  const template = new ResourceTemplate('assistsx-js-docs://{version}/{id}', {
     list: async () =>
       runWithAuthStore(store, async () => {
         await ensureAuthAndSubscription()
@@ -37,14 +37,17 @@ export function registerDocsResources(
   })
 
   server.registerResource(
-    'assistsx-docs',
+    'assistsx-js-docs',
     template,
     {
-      title: 'assistsx-js Documentation',
+      title: 'assistsx-js-docs Documentation',
       description:
-        'Embedded assistsx-js developer docs (assistsx-docs://{sdkVersion}/{id}). ' +
+        'assistsx-js-docs corpus: JavaScript SDK docs for AssistsX Web plugins ' +
+        '(assistsx-js-docs://{sdkVersion}/{id}). ' +
+        'Use when the project depends on assistsx-js / create-assistsx-vue. ' +
+        'Do NOT use for pure Kotlin AssistsCore apps — use assists-docs / search_assists_docs instead. ' +
         'Requires auth_login and an active subscription. ' +
-        'When the project uses assistsx-js, first call search_assistsx_docs, then resources/read only the needed uris. ' +
+        'Workflow: search_assistsx_js_docs, then resources/read only 1–3 uris. ' +
         'Do not read the entire corpus.',
       mimeType: 'text/markdown',
     },
@@ -57,7 +60,7 @@ export function registerDocsResources(
         }
         const entry = index.byId.get(id)
         if (!entry) {
-          throw new Error(`Unknown assistsx-js docs id: ${id}`)
+          throw new Error(`Unknown assistsx-js-docs id: ${id}`)
         }
         return {
           contents: [

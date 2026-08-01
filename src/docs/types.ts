@@ -1,5 +1,5 @@
 /**
- * 嵌入文档索引类型（对应 assistsx-js-docs front matter）
+ * 嵌入文档索引类型（assistsx-js-docs / assists-docs front matter）
  */
 
 export type DocsConfig = {

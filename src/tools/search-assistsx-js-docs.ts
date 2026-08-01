@@ -1,5 +1,5 @@
 /**
- * MCP tool: search_assistsx_docs — 轻量检索嵌入的 assistsx-js 文档
+ * MCP tool: search_assistsx_js_docs — 轻量检索嵌入的 assistsx-js-docs 语料
  */
 
 import { z } from 'zod'
@@ -35,37 +35,37 @@ const inputSchema = {
     .describe('Max hits to return. Default: 8, max: 20.'),
 }
 
-export type SearchAssistsxDocsArgs = {
+export type SearchAssistsxJsDocsArgs = {
   query: string
   tag?: string
   api?: string
   limit?: number
 }
 
-export function registerSearchAssistsxDocs(server: McpServer): void {
+export function registerSearchAssistsxJsDocs(server: McpServer): void {
   const index = getDocsIndex()
   if (!index) {
     return
   }
 
   server.registerTool(
-    'search_assistsx_docs',
+    'search_assistsx_js_docs',
     {
-      title: 'Search assistsx-js Docs',
+      title: 'Search assistsx-js-docs',
       description:
-        'Use this BEFORE writing or changing assistsx-js automation code. ' +
-        'Soft triggers (user words or workspace signals): AIS, Assists, AssistsX, assistsx-js, ' +
-        '设备/device, 节点/node, 控件, 选择器, Step, screenshot/截图, findById, findByTags, ' +
-        'gesture/手势, 插件/plugin, create-assistsx-vue; or package.json / imports of "assistsx-js". ' +
-        'Also for Step.run/next/repeat, selectors, screen capture API questions. ' +
-        'Requires auth_login and an active subscription (same as device relay). ' +
+        'Search the assistsx-js-docs corpus BEFORE writing or changing assistsx-js plugin code. ' +
+        'Use ONLY for AssistsX Web plugins / assistsx-js SDK (not pure Kotlin AssistsCore apps). ' +
+        'Workspace signals: package.json dependency "assistsx-js"; import from "assistsx-js"; ' +
+        'create-assistsx-vue; assistsx_plugin_config.json; Vue/Vite plugin projects. ' +
+        'API triggers: AssistsX, AssistsXAsync, JS Step.run/next/repeat, findById, findByTags, float.open. ' +
+        'Do NOT use for AssistsCore / assists-base / AssistsWindowManager Kotlin — call search_assists_docs instead. ' +
+        'Requires auth_login and an active subscription. ' +
         'Workflow: (1) search with a short query (optional tag/api); ' +
-        '(2) resources/read only 1–3 hit uris; (3) then write code. ' +
-        'Returns metadata only — NOT full markdown. ' +
-        'Skip unrelated tasks. Do NOT dump the entire docs list.',
+        '(2) resources/read only 1–3 hit uris (scheme assistsx-js-docs://); (3) then write code. ' +
+        'Returns metadata only — NOT full markdown. Skip unrelated tasks. Do NOT dump the entire docs list.',
       inputSchema,
     },
-    async (args: SearchAssistsxDocsArgs) => {
+    async (args: SearchAssistsxJsDocsArgs) => {
       try {
         await ensureAuthAndSubscription()
         const hits = searchDocs(index, {
@@ -75,13 +75,15 @@ export function registerSearchAssistsxDocs(server: McpServer): void {
           limit: args.limit,
         })
         return okResult({
+          corpus: 'assistsx-js',
+          scheme: 'assistsx-js-docs',
           sdkVersion: index.config.sdkVersion,
           query: args.query,
           tag: args.tag ?? null,
           api: args.api ?? null,
           count: hits.length,
           hits,
-          hint: 'Use resources/read with a hit.uri to fetch the full markdown body.',
+          hint: 'Use resources/read with a hit.uri (assistsx-js-docs://...) to fetch the full markdown body.',
         })
       } catch (err) {
         return errResult(err)

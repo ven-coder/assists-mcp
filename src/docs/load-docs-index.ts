@@ -1,10 +1,13 @@
 /**
- * 加载嵌入的 assistsx-js 文档索引（启动时扫描一次并缓存）
+ * 加载嵌入文档索引（assistsx-js-docs / assists-docs，启动时各缓存一次）
  */
 
 import fs from 'node:fs'
 import path from 'node:path'
-import { getEmbeddedDocsRoot } from '../config.js'
+import {
+  getEmbeddedAssistsDocsRoot,
+  getEmbeddedDocsRoot,
+} from '../config.js'
 import {
   asString,
   asStringArray,
@@ -12,7 +15,8 @@ import {
 } from './parse-front-matter.js'
 import type { DocEntry, DocsConfig, DocsIndex } from './types.js'
 
-let cached: DocsIndex | null | undefined
+let cachedJs: DocsIndex | null | undefined
+let cachedAssists: DocsIndex | null | undefined
 
 function isDocsConfig(raw: unknown): raw is DocsConfig {
   if (!raw || typeof raw !== 'object') {
@@ -132,31 +136,57 @@ export function loadDocsIndexFromRoot(docsRoot: string): DocsIndex | null {
 }
 
 /**
- * 获取缓存的文档索引；无嵌入文档时返回 null（只 warn 一次）
+ * assistsx-js-docs 语料索引
  */
 export function getDocsIndex(): DocsIndex | null {
-  if (cached !== undefined) {
-    return cached
+  if (cachedJs !== undefined) {
+    return cachedJs
   }
 
   const root = getEmbeddedDocsRoot()
   const index = loadDocsIndexFromRoot(root)
-  cached = index
+  cachedJs = index
 
   if (!index) {
     console.warn(
-      `[assists-mcp] No assistsx-js docs at ${root}; docs resources/search disabled. Run: npm run docs:sync`,
+      `[assists-mcp] No assistsx-js-docs at ${root}; JS docs resources/search disabled. Run: npm run docs:sync`,
     )
   } else {
     console.info(
-      `[assists-mcp] Loaded ${index.entries.length} assistsx-js docs (sdk ${index.config.sdkVersion}) from ${root}`,
+      `[assists-mcp] Loaded ${index.entries.length} assistsx-js-docs (sdk ${index.config.sdkVersion}, scheme ${index.config.resourceScheme}) from ${root}`,
     )
   }
 
   return index
 }
 
-/** 测试用：清空缓存 */
+/**
+ * assists-docs（Assists Android）语料索引
+ */
+export function getAssistsDocsIndex(): DocsIndex | null {
+  if (cachedAssists !== undefined) {
+    return cachedAssists
+  }
+
+  const root = getEmbeddedAssistsDocsRoot()
+  const index = loadDocsIndexFromRoot(root)
+  cachedAssists = index
+
+  if (!index) {
+    console.warn(
+      `[assists-mcp] No assists-docs at ${root}; Assists docs resources/search disabled. Run: npm run docs:sync`,
+    )
+  } else {
+    console.info(
+      `[assists-mcp] Loaded ${index.entries.length} assists-docs (sdk ${index.config.sdkVersion}, scheme ${index.config.resourceScheme}) from ${root}`,
+    )
+  }
+
+  return index
+}
+
+/** 测试用：清空两套缓存 */
 export function resetDocsIndexCache(): void {
-  cached = undefined
+  cachedJs = undefined
+  cachedAssists = undefined
 }

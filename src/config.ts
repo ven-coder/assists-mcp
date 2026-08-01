@@ -84,11 +84,20 @@ export function resolveAssistsMcpClient(
 
 export const PACKAGE_VERSION = '0.7.2'
 
-/** 嵌入的 assistsx-js 文档根目录（含 docs.config.json 与 docs/） */
+/** 嵌入的 assistsx-js-docs 语料根目录（含 docs.config.json 与 docs/） */
 export function getEmbeddedDocsRoot(): string {
   const raw = process.env.ASSISTS_MCP_DOCS_ROOT?.trim()
   if (raw) {
     return path.resolve(raw)
   }
   return path.join(process.cwd(), 'embedded-docs')
+}
+
+/** 嵌入的 assists-docs（Assists Android）语料根目录 */
+export function getEmbeddedAssistsDocsRoot(): string {
+  const raw = process.env.ASSISTS_MCP_ASSISTS_DOCS_ROOT?.trim()
+  if (raw) {
+    return path.resolve(raw)
+  }
+  return path.join(process.cwd(), 'embedded-assists-docs')
 }
