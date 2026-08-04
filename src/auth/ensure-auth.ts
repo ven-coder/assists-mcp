@@ -9,6 +9,8 @@ export type AuthStatus = {
   authenticated: boolean
   subscriptionActive: boolean
   accountExpiresAt: string | null
+  /** 会员服务总开关；缺省视为启用 */
+  membershipEnabled: boolean
 }
 
 export async function fetchAuthStatus(): Promise<AuthStatus> {
@@ -18,6 +20,7 @@ export async function fetchAuthStatus(): Promise<AuthStatus> {
       authenticated: false,
       subscriptionActive: false,
       accountExpiresAt: null,
+      membershipEnabled: true,
     }
   }
 
@@ -25,11 +28,15 @@ export async function fetchAuthStatus(): Promise<AuthStatus> {
     const data = await serverFetchJson<{
       accountExpiresAt: string | null
       subscriptionActive: boolean
+      membershipEnabled?: boolean
     }>('/api/billing/me')
+    const membershipEnabled = data.membershipEnabled !== false
     return {
       authenticated: true,
-      subscriptionActive: data.subscriptionActive,
+      // 会员关闭时服务端也会返回 active；本地再兜底一次
+      subscriptionActive: membershipEnabled ? data.subscriptionActive : true,
       accountExpiresAt: data.accountExpiresAt,
+      membershipEnabled,
     }
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err)
@@ -38,6 +45,7 @@ export async function fetchAuthStatus(): Promise<AuthStatus> {
         authenticated: false,
         subscriptionActive: false,
         accountExpiresAt: null,
+        membershipEnabled: true,
       }
     }
     throw err
@@ -55,7 +63,7 @@ export async function ensureAuthenticated(): Promise<void> {
 }
 
 /**
- * 云端中继工具调用前：登录 + 有效订阅
+ * 云端中继工具调用前：登录 + 有效订阅（会员服务关闭时仅需登录）
  */
 export async function ensureAuthAndSubscription(): Promise<void> {
   const status = await fetchAuthStatus()
@@ -63,6 +71,9 @@ export async function ensureAuthAndSubscription(): Promise<void> {
     throw new Error(
       'Not signed in to assists-server. Run auth_login first.',
     )
+  }
+  if (!status.membershipEnabled) {
+    return
   }
   if (!status.subscriptionActive) {
     throw new Error(
