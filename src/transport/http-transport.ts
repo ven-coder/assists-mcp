@@ -1,13 +1,18 @@
 /**
- * HTTP MCP transport（Streamable HTTP，有状态 session，兼容 Cursor）
+ * HTTP MCP transport（Streamable HTTP + OAuth Resource Server）
  */
 
 import { randomUUID } from 'node:crypto'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js'
 import { isInitializeRequest } from '@modelcontextprotocol/sdk/types.js'
-import { getAssistsMcpHttpPort } from '../config.js'
+import {
+  getAssistsMcpHttpPort,
+  getMcpResourceUrl,
+  getOAuthIssuerUrl,
+} from '../config.js'
 import { createMemoryAuthStore, type AuthStore } from '../auth/auth-store.js'
+import { extractBearerToken, isUsableMcpAccessToken } from '../auth/bearer.js'
 import { createAssistsMcpServer } from '../create-mcp-server.js'
 
 async function readRequestBody(req: IncomingMessage): Promise<unknown> {
@@ -33,10 +38,67 @@ function sendJson(
   res: ServerResponse,
   status: number,
   body: unknown,
+  extraHeaders?: Record<string, string>,
 ): void {
   res.statusCode = status
   res.setHeader('Content-Type', 'application/json; charset=utf-8')
+  if (extraHeaders) {
+    for (const [k, v] of Object.entries(extraHeaders)) {
+      res.setHeader(k, v)
+    }
+  }
   res.end(JSON.stringify(body))
+}
+
+function protectedResourceMetadata(): Record<string, unknown> {
+  const resource = getMcpResourceUrl()
+  const issuer = getOAuthIssuerUrl()
+  return {
+    resource,
+    authorization_servers: [issuer],
+    scopes_supported: ['mcp'],
+    bearer_methods_supported: ['header'],
+    resource_documentation: 'https://assists.cn',
+  }
+}
+
+function wwwAuthenticateHeader(): string {
+  const resource = getMcpResourceUrl()
+  let metadataUrl: string
+  try {
+    const u = new URL(resource)
+    metadataUrl = `${u.origin}/.well-known/oauth-protected-resource`
+    if (u.pathname && u.pathname !== '/') {
+      const path = u.pathname.replace(/\/+$/, '')
+      metadataUrl = `${u.origin}/.well-known/oauth-protected-resource${path}`
+    }
+  } catch {
+    metadataUrl = `${getOAuthIssuerUrl()}/.well-known/oauth-protected-resource`
+  }
+  return `Bearer resource_metadata="${metadataUrl}", scope="mcp"`
+}
+
+function sendUnauthorized(res: ServerResponse): void {
+  sendJson(
+    res,
+    401,
+    {
+      jsonrpc: '2.0',
+      error: {
+        code: -32001,
+        message: 'Unauthorized. Complete MCP OAuth in the client (e.g. Cursor Connect).',
+      },
+      id: null,
+    },
+    { 'WWW-Authenticate': wwwAuthenticateHeader() },
+  )
+}
+
+function isProtectedResourcePath(pathname: string): boolean {
+  return (
+    pathname === '/.well-known/oauth-protected-resource' ||
+    pathname.startsWith('/.well-known/oauth-protected-resource/')
+  )
 }
 
 type SessionEntry = {
@@ -44,8 +106,39 @@ type SessionEntry = {
   authStore: AuthStore
 }
 
+async function createSessionEntry(
+  sessions: Map<string, SessionEntry>,
+  sessionId: string,
+): Promise<SessionEntry> {
+  const authStore = createMemoryAuthStore()
+  const entry: SessionEntry = {
+    transport: null as unknown as StreamableHTTPServerTransport,
+    authStore,
+  }
+
+  const transport = new StreamableHTTPServerTransport({
+    sessionIdGenerator: () => sessionId,
+    onsessioninitialized: (id) => {
+      sessions.set(id, entry)
+    },
+  })
+  entry.transport = transport
+
+  transport.onclose = () => {
+    const sid = transport.sessionId
+    if (sid) {
+      sessions.delete(sid)
+    }
+  }
+
+  const server = createAssistsMcpServer(authStore)
+  await server.connect(transport)
+  sessions.set(sessionId, entry)
+  return entry
+}
+
 /**
- * 以 Streamable HTTP 托管 MCP：initialize 建 session，后续请求带 mcp-session-id
+ * 以 Streamable HTTP 托管 MCP：OAuth Bearer 必需
  */
 export async function startHttpTransport(): Promise<void> {
   const port = getAssistsMcpHttpPort()
@@ -53,6 +146,12 @@ export async function startHttpTransport(): Promise<void> {
 
   const httpServer = createServer(async (req, res) => {
     const pathname = (req.url ?? '/').split('?')[0] ?? '/'
+
+    if (req.method === 'GET' && isProtectedResourcePath(pathname)) {
+      sendJson(res, 200, protectedResourceMetadata())
+      return
+    }
+
     if (pathname !== '/mcp' && pathname !== '/') {
       res.statusCode = 404
       res.setHeader('Content-Type', 'text/plain; charset=utf-8')
@@ -74,35 +173,21 @@ export async function startHttpTransport(): Promise<void> {
       const sessionId =
         typeof sessionHeader === 'string' ? sessionHeader : undefined
 
+      const bearer = extractBearerToken(req)
+      if (!bearer || !isUsableMcpAccessToken(bearer)) {
+        sendUnauthorized(res)
+        return
+      }
+
       let entry: SessionEntry | undefined
 
       if (sessionId && sessions.has(sessionId)) {
         entry = sessions.get(sessionId)
-      } else if (
-        !sessionId &&
-        req.method === 'POST' &&
-        isInitializeRequest(parsedBody)
-      ) {
-        const authStore = createMemoryAuthStore()
-        const transport = new StreamableHTTPServerTransport({
-          sessionIdGenerator: () => randomUUID(),
-          onsessioninitialized: (id) => {
-            sessions.set(id, { transport, authStore })
-          },
-        })
-        transport.onclose = () => {
-          const sid = transport.sessionId
-          if (sid) {
-            const closed = sessions.get(sid)
-            if (closed) {
-              void closed.authStore.clear()
-              sessions.delete(sid)
-            }
-          }
-        }
-        const server = createAssistsMcpServer(authStore)
-        await server.connect(transport)
-        entry = { transport, authStore }
+      } else if (req.method === 'POST' && isInitializeRequest(parsedBody)) {
+        const nextSessionId =
+          (sessionId as `${string}-${string}-${string}-${string}-${string}` | undefined) ??
+          randomUUID()
+        entry = await createSessionEntry(sessions, nextSessionId)
       } else {
         sendJson(res, 400, {
           jsonrpc: '2.0',
@@ -123,6 +208,9 @@ export async function startHttpTransport(): Promise<void> {
         })
         return
       }
+
+      // 每请求用 Cursor 当前 Bearer 更新 session 凭证（无 refresh；由客户端刷新）
+      await entry.authStore.save(bearer, '')
 
       await entry.transport.handleRequest(req, res, parsedBody)
     } catch (err) {
@@ -146,6 +234,8 @@ export async function startHttpTransport(): Promise<void> {
   })
 
   console.error(
-    `assists-mcp HTTP transport listening on http://0.0.0.0:${port}/mcp`,
+    `assists-mcp HTTP+OAuth RS listening on http://0.0.0.0:${port}/mcp`,
   )
+  console.error(`  resource=${getMcpResourceUrl()}`)
+  console.error(`  authorization_servers=${getOAuthIssuerUrl()}`)
 }

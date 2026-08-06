@@ -32,11 +32,15 @@ Routing:
 3. resources/read only 1–3 returned uris from that scheme. Do NOT list/read the entire corpus.
 4. Writing a JS plugin but needing Bridge injection/permission semantics: primary = search_assistsx_js_docs; optionally also search_assists_docs for web.* and read at most one extra Native doc.
 5. Never answer AssistsCore Kotlin questions from assistsx-js-docs:// bodies. Never treat assists-docs as the primary API guide for assistsx-js script APIs.
-6. Live screen / current UI only (no library coding) → auth_* / connect_device / get_page_summary / find_nodes / screenshots; skip docs corpora unless coding next.
+6. Live screen / current UI only (no library coding) → connect_device / get_page_summary / find_nodes / screenshots; skip docs corpora unless coding next.
 
 Conflict: prefer the more specific project signal (e.g. file under a Vue plugin vs an Android module).
 
+## Authentication
+
+This MCP uses standard OAuth 2.1 at the transport layer. The client (e.g. Cursor) must Connect / authorize in the MCP panel. Do not invent device-code or auth_login flows.
+
 ## Device automation tools
 
-For live device UI inspection use auth_* / connect_device / get_page_summary / find_nodes / screenshots as needed. Prefer slim summaries over full trees.
+For live device UI inspection use connect_device / get_page_summary / find_nodes / screenshots as needed. Prefer slim summaries over full trees.
 `.trim()

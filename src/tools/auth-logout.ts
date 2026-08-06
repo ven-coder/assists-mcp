@@ -1,5 +1,5 @@
 /**
- * MCP tool: auth_logout — 清除云端凭证
+ * MCP tool: auth_logout — 清除本 session 缓存的 Bearer
  */
 
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
@@ -12,9 +12,8 @@ export function registerAuthLogout(server: McpServer): void {
     {
       title: 'Assists cloud logout',
       description:
-        'Clear assists-server credentials for this MCP session (remote HTTP: in-memory only). ' +
-        'Cloud relay tools will require auth_login again. ' +
-        'After logout, the Agent must open a new verificationUri on the USER computer to sign in.',
+        'Clear the Bearer token cached for this MCP session. ' +
+        'To fully revoke access, disconnect / clear OAuth for this MCP server in the client (e.g. Cursor).',
       inputSchema: {},
     },
     async () => {
@@ -22,9 +21,10 @@ export function registerAuthLogout(server: McpServer): void {
         await getAuthStore().clear()
         return okResult({
           ok: true,
-          mode: 'cloud',
+          mode: 'oauth',
           cleared: true,
-          message: 'Signed out. Run auth_login before using cloud relay tools.',
+          message:
+            'Session credentials cleared. Re-authorize via Cursor MCP Connect if needed.',
         })
       } catch (err) {
         return errResult(err)

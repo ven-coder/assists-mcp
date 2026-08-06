@@ -57,7 +57,7 @@ export async function ensureAuthenticated(): Promise<void> {
   const status = await fetchAuthStatus()
   if (!status.authenticated) {
     throw new Error(
-      'Not signed in to assists-server. Run auth_login first.',
+      'Not signed in. Complete MCP OAuth in the client (e.g. Cursor Connect).',
     )
   }
 }
@@ -69,7 +69,7 @@ export async function ensureAuthAndSubscription(): Promise<void> {
   const status = await fetchAuthStatus()
   if (!status.authenticated) {
     throw new Error(
-      'Not signed in to assists-server. Run auth_login first.',
+      'Not signed in. Complete MCP OAuth in the client (e.g. Cursor Connect).',
     )
   }
   if (!status.membershipEnabled) {

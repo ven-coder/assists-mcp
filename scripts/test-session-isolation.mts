@@ -1,11 +1,10 @@
 /**
  * 验证 MCP session 级鉴权隔离：
- * 1) 进程内：两个 MemoryAuthStore + InMemoryTransport，A 写入凭证后 B 仍为空
- * 2) 线上 HTTP：两个 Streamable HTTP session 各自独立，初始均未登录
+ * 1) 进程内：两个 MemoryAuthStore，A 写入后 B 仍为空
+ * 2) 线上 HTTP（可选）：两个 Streamable HTTP session 均需 Bearer（无 token 应 401）
  *
- * 用法（需已启动 HTTP MCP 时才会跑第 2 段）：
+ * 用法：
  *   npx tsx scripts/test-session-isolation.mts
- *   npx tsx scripts/test-session-isolation.mts --http-url http://127.0.0.1:3100/mcp
  */
 
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
@@ -17,7 +16,6 @@ import { createMemoryAuthStore } from '../src/auth/auth-store.js'
 type AuthStatusPayload = {
   authenticated?: boolean
   hasStoredCredentials?: boolean
-  subscriptionActive?: boolean
 }
 
 function parseJsonContent(result: {
@@ -49,8 +47,7 @@ async function connectInMemoryPair(store: ReturnType<typeof createMemoryAuthStor
   return { client, store, server }
 }
 
-/** 进程内：模拟两个 HTTP session 的 MemoryAuthStore 隔离 */
-async function testInProcessIsolation(): Promise<void> {
+async function testInProcessMemoryIsolation(): Promise<void> {
   console.log('\n=== 1) In-process MemoryAuthStore isolation ===')
 
   const pairA = await connectInMemoryPair(createMemoryAuthStore())
@@ -63,25 +60,16 @@ async function testInProcessIsolation(): Promise<void> {
     assert(beforeB.hasStoredCredentials === false, 'B should start without credentials')
     console.log('  OK both sessions start logged out')
 
-    // 只给 A 写入凭证（模拟 A 完成 auth_login）
     await pairA.store.save('fake-access-token-A', 'fake-refresh-token-A')
-
-    const afterA = await callAuthStatus(pairA.client)
-    const afterB = await callAuthStatus(pairB.client)
-
     assert(
-      afterA.hasStoredCredentials === true,
-      `A should see credentials, got: ${JSON.stringify(afterA)}`,
+      (await pairA.store.load())?.accessToken === 'fake-access-token-A',
+      'A store should hold credentials',
     )
-    assert(
-      afterB.hasStoredCredentials === false,
-      `B must NOT see A's credentials, got: ${JSON.stringify(afterB)}`,
-    )
+    assert((await pairB.store.load()) === null, 'B store must stay empty')
     console.log('  OK A has credentials; B still empty (no cross-talk)')
 
     await pairA.store.clear()
-    const clearedA = await callAuthStatus(pairA.client)
-    assert(clearedA.hasStoredCredentials === false, 'A clear() should drop credentials')
+    assert((await pairA.store.load()) === null, 'A clear() should drop credentials')
     console.log('  OK A clear() only affects A')
   } finally {
     await pairA.client.close().catch(() => undefined)
@@ -89,47 +77,32 @@ async function testInProcessIsolation(): Promise<void> {
   }
 }
 
-/** 对正在监听的 HTTP MCP：建两个真实 session，确认初始隔离 */
-async function testLiveHttpSessions(mcpUrl: string): Promise<void> {
-  console.log(`\n=== 2) Live HTTP dual session (${mcpUrl}) ===`)
-
-  const transportA = new StreamableHTTPClientTransport(new URL(mcpUrl))
-  const transportB = new StreamableHTTPClientTransport(new URL(mcpUrl))
-  const clientA = new Client({ name: 'http-test-a', version: '1.0.0' })
-  const clientB = new Client({ name: 'http-test-b', version: '1.0.0' })
-
-  try {
-    await clientA.connect(transportA)
-    await clientB.connect(transportB)
-
-    const sidA = transportA.sessionId
-    const sidB = transportB.sessionId
-    assert(sidA, 'session A should have mcp-session-id')
-    assert(sidB, 'session B should have mcp-session-id')
-    assert(sidA !== sidB, `session ids must differ: A=${sidA} B=${sidB}`)
-    console.log(`  OK distinct sessions: A=${sidA.slice(0, 8)}… B=${sidB.slice(0, 8)}…`)
-
-    const statusA = await callAuthStatus(clientA)
-    const statusB = await callAuthStatus(clientB)
-    assert(statusA.hasStoredCredentials === false, 'live A should be logged out')
-    assert(statusB.hasStoredCredentials === false, 'live B should be logged out')
-    assert(statusA.authenticated === false, 'live A authenticated should be false')
-    assert(statusB.authenticated === false, 'live B authenticated should be false')
-    console.log('  OK both live sessions report logged out')
-
-    await transportA.terminateSession().catch(() => undefined)
-    const statusBAfter = await callAuthStatus(clientB)
-    assert(
-      statusBAfter.hasStoredCredentials === false,
-      'B should still work after A session terminated',
-    )
-    console.log('  OK terminating A does not break B')
-  } finally {
-    await transportA.terminateSession().catch(() => undefined)
-    await transportB.terminateSession().catch(() => undefined)
-    await clientA.close().catch(() => undefined)
-    await clientB.close().catch(() => undefined)
-  }
+async function testLiveHttpUnauthorized(mcpUrl: string): Promise<void> {
+  console.log(`\n=== 2) Live HTTP rejects unauthenticated initialize (${mcpUrl}) ===`)
+  const res = await fetch(mcpUrl, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json, text/event-stream',
+    },
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'initialize',
+      params: {
+        protocolVersion: '2024-11-05',
+        capabilities: {},
+        clientInfo: { name: 'probe', version: '1' },
+      },
+    }),
+  })
+  assert(res.status === 401, `expected 401, got ${res.status}`)
+  const www = res.headers.get('www-authenticate') || ''
+  assert(
+    www.toLowerCase().includes('resource_metadata'),
+    `WWW-Authenticate missing resource_metadata: ${www}`,
+  )
+  console.log('  OK 401 + WWW-Authenticate resource_metadata')
 }
 
 async function main(): Promise<void> {
@@ -143,32 +116,23 @@ async function main(): Promise<void> {
   let failed = false
 
   try {
-    await testInProcessIsolation()
+    await testInProcessMemoryIsolation()
   } catch (err) {
     failed = true
-    console.error('FAIL in-process:', err instanceof Error ? err.message : err)
+    console.error('FAIL in-process memory:', err instanceof Error ? err.message : err)
   }
 
   try {
-    const probe = await fetch(httpUrl.replace(/\/mcp\/?$/, '/'), {
-      method: 'GET',
-    }).catch(() => null)
-    // / 与 /mcp 均可能 400；能连上即继续
     const reachable =
-      probe !== null ||
-      (await fetch(httpUrl, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json, text/event-stream',
-        },
-        body: '{}',
+      (await fetch(httpUrl, { method: 'GET' }).catch(() => null)) !== null ||
+      (await fetch(httpUrl.replace(/\/mcp\/?$/, '/.well-known/oauth-protected-resource'), {
+        method: 'GET',
       }).catch(() => null)) !== null
 
     if (!reachable) {
       console.log(`\n=== 2) Live HTTP skipped (cannot reach ${httpUrl}) ===`)
     } else {
-      await testLiveHttpSessions(httpUrl)
+      await testLiveHttpUnauthorized(httpUrl)
     }
   } catch (err) {
     failed = true

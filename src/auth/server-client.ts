@@ -109,7 +109,7 @@ async function refreshAccessToken(
     await store.clear()
     throw new Error(
       body?.msg ||
-        'Session expired. Run auth_login to sign in again.',
+        'Session expired. Complete MCP OAuth (Cursor Connect) to sign in again.',
     )
   }
 
@@ -152,7 +152,7 @@ function shouldRetryAuth(status: number): boolean {
 
 export type ServerRequestInit = Omit<RequestInit, 'headers'> & {
   headers?: Record<string, string>
-  /** 跳过 Bearer（如 device code 创建） */
+  /** 跳过 Bearer（少数公开探测接口） */
   skipAuth?: boolean
   /** 401 时不尝试 refresh */
   noRefresh?: boolean

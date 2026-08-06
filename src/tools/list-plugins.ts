@@ -14,7 +14,7 @@ export function registerListPlugins(server: McpServer): void {
       description:
         'List AssistsX plugins installed on the connected phone (name, packageName, path/URL, ' +
         'version, overlay flag). Use before run_plugin to pick packageName, or after ' +
-        'install_lan_plugin to verify. Requires auth_login → connect_device.',
+        'install_lan_plugin to verify. Requires OAuth Connect → connect_device.',
       inputSchema: {},
     },
     async () => {

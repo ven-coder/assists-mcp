@@ -1,5 +1,5 @@
 /**
- * 创建并注册全部工具的 McpServer（stdio 单例 / HTTP 每会话一份）
+ * 创建并注册全部工具的 McpServer（每个 Streamable HTTP session 一份）
  */
 
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
@@ -24,7 +24,6 @@ import { registerInstallLanPlugin } from './tools/install-lan-plugin.js'
 import { registerListPlugins } from './tools/list-plugins.js'
 import { registerRunPlugin } from './tools/run-plugin.js'
 import { registerAuthStatus } from './tools/auth-status.js'
-import { registerAuthLogin } from './tools/auth-login.js'
 import { registerAuthLogout } from './tools/auth-logout.js'
 import { registerSearchAssistsxJsDocs } from './tools/search-assistsx-js-docs.js'
 import { registerSearchAssistsDocs } from './tools/search-assists-docs.js'
@@ -68,7 +67,6 @@ function createAssistsMcpServer(store: AuthStore): McpServer {
   instrumentToolCallLogging(server, store)
 
   registerAuthStatus(server)
-  registerAuthLogin(server)
   registerAuthLogout(server)
 
   registerScanDevices(server)

@@ -41,7 +41,7 @@ export function registerRunPlugin(server: McpServer): void {
         'run and keep `npm run dev` via the Agent local shell (NOT on the remote MCP server) ' +
         'so the LAN URL is reachable; otherwise the plugin UI will fail to load after start. ' +
         '(2) Plugin must already be installed via install_lan_plugin (or appear in list_plugins). ' +
-        '(3) auth_login → connect_device; Accessibility Service enabled on the phone. ' +
+        '(3) OAuth Connect → connect_device; Accessibility Service enabled on the phone. ' +
         'Provide packageName or url.',
       inputSchema,
     },
