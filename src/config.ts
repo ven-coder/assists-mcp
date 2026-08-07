@@ -45,7 +45,7 @@ export function getOAuthIssuerUrl(): string {
   return getAssistsServerUrl()
 }
 
-export const PACKAGE_VERSION = '0.7.2'
+export const PACKAGE_VERSION = '0.8.0'
 
 /** 嵌入的 assistsx-js-docs 语料根目录（含 docs.config.json 与 docs/） */
 export function getEmbeddedDocsRoot(): string {
