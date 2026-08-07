@@ -10,8 +10,14 @@ import {
   resetDocsIndexCache,
 } from '../src/docs/load-docs-index.ts'
 import { searchDocs } from '../src/docs/search-docs.ts'
+import {
+  buildSkillsIndexJson,
+  getSkillsIndex,
+  resetSkillsIndexCache,
+} from '../src/skills/load-skills-index.ts'
 
 resetDocsIndexCache()
+resetSkillsIndexCache()
 
 const jsIndex = getDocsIndex()
 if (!jsIndex) {
@@ -181,6 +187,7 @@ for (const name of [
   'assistsx-js-docs',
   'assists-docs',
   'assistsx-practices-docs',
+  'assistsx-skills',
 ] as const) {
   if (!templates.includes(name)) {
     console.error(`FAIL: resource template ${name} missing`, templates)
@@ -192,5 +199,44 @@ if (templates.includes('assistsx-docs')) {
   console.error('FAIL: old template assistsx-docs should not be registered')
   process.exit(1)
 }
+
+const skillsIndex = getSkillsIndex()
+if (!skillsIndex) {
+  console.error('FAIL: assistsx-skills index is null (run npm run skills:sync)')
+  process.exit(1)
+}
+if (skillsIndex.config.resourceScheme !== 'skill') {
+  console.error(
+    'FAIL: expected skills resourceScheme skill, got',
+    skillsIndex.config.resourceScheme,
+  )
+  process.exit(1)
+}
+const probeUri = 'skill://assistsx-js/probe-then-build-vue-plugin/SKILL.md'
+const probeEntry = skillsIndex.byUri.get(probeUri)
+if (!probeEntry || !probeEntry.body.includes('Probe Then Build')) {
+  console.error('FAIL: missing probe-then-build-vue-plugin SKILL body')
+  process.exit(1)
+}
+console.log(
+  `OK: loaded ${skillsIndex.skills.length} skill(s), probe SKILL length`,
+  probeEntry.body.length,
+)
+const indexJson = buildSkillsIndexJson(skillsIndex)
+if (!indexJson.includes(probeUri)) {
+  console.error('FAIL: skill://index.json payload missing probe uri')
+  process.exit(1)
+}
+console.log('OK: skill://index.json payload includes probe skill')
+
+const resources = Object.keys(
+  (server as unknown as { _registeredResources: Record<string, unknown> })
+    ._registeredResources,
+)
+if (!resources.includes('skill://index.json')) {
+  console.error('FAIL: skill://index.json resource missing', resources)
+  process.exit(1)
+}
+console.log('OK: skill://index.json resource registered')
 
 console.log('ALL CHECKS PASSED')

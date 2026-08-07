@@ -35,6 +35,7 @@ COPY --from=builder /app/dist ./dist
 COPY embedded-docs ./embedded-docs
 COPY embedded-assists-docs ./embedded-assists-docs
 COPY embedded-assistsx-practices-docs ./embedded-assistsx-practices-docs
+COPY embedded-skills ./embedded-skills
 
 EXPOSE 3100
 

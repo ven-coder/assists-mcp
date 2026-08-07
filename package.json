@@ -19,6 +19,7 @@
     "start": "node dist/index.js",
     "dev": "tsx src/index.ts",
     "docs:sync": "bash scripts/sync-docs.sh",
+    "skills:sync": "bash scripts/sync-assistsx-skills.sh",
     "docs:verify": "tsx scripts/verify-docs-resources.mts",
     "test:session-isolation": "tsx scripts/test-session-isolation.mts"
   },

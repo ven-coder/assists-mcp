@@ -73,3 +73,12 @@ export function getEmbeddedPracticesDocsRoot(): string {
   }
   return path.join(process.cwd(), 'embedded-assistsx-practices-docs')
 }
+
+/** 嵌入的 assistsx-skills 语料根目录（含 skills.config.json 与 skills/） */
+export function getEmbeddedSkillsRoot(): string {
+  const raw = process.env.ASSISTS_MCP_SKILLS_ROOT?.trim()
+  if (raw) {
+    return path.resolve(raw)
+  }
+  return path.join(process.cwd(), 'embedded-skills')
+}

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 同步三套文档语料：assistsx-js-docs / assists-docs / assistsx-practices-docs
+# 同步三套文档语料 + assistsx-skills
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -13,4 +13,7 @@ bash "$SCRIPT_DIR/sync-assists-docs.sh"
 echo "[INFO] === sync assistsx-practices-docs ==="
 bash "$SCRIPT_DIR/sync-assistsx-practices-docs.sh"
 
-echo "[SUCCESS] 三套文档语料已同步"
+echo "[INFO] === sync assistsx-skills ==="
+bash "$SCRIPT_DIR/sync-assistsx-skills.sh"
+
+echo "[SUCCESS] 三套文档语料与 skills 已同步"

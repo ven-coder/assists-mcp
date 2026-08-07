@@ -31,6 +31,7 @@ import { registerSearchAssistsxPracticesDocs } from './tools/search-assistsx-pra
 import { registerDocsResources } from './docs/register-docs-resources.js'
 import { registerAssistsDocsResources } from './docs/register-assists-docs-resources.js'
 import { registerAssistsxPracticesDocsResources } from './docs/register-assistsx-practices-docs-resources.js'
+import { registerSkillsResources } from './skills/register-skills-resources.js'
 import { ASSISTS_MCP_INSTRUCTIONS } from './docs/server-instructions.js'
 import { instrumentToolCallLogging } from './utils/tool-call-logger.js'
 
@@ -97,6 +98,9 @@ function createAssistsMcpServer(store: AuthStore): McpServer {
   registerSearchAssistsDocs(server)
   registerAssistsxPracticesDocsResources(server, store)
   registerSearchAssistsxPracticesDocs(server)
+
+  // Agent Skills（skill://；目录缺失时跳过）
+  registerSkillsResources(server, store)
 
   return server
 }

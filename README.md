@@ -69,9 +69,11 @@ npm run dev
 | `ASSISTS_MCP_DOCS_ROOT` | 嵌入的 **assistsx-js-docs** 根目录 | `<cwd>/embedded-docs` |
 | `ASSISTS_MCP_ASSISTS_DOCS_ROOT` | 嵌入的 **assists-docs** 根目录 | `<cwd>/embedded-assists-docs` |
 | `ASSISTS_MCP_PRACTICES_DOCS_ROOT` | 嵌入的 **assistsx-practices-docs** 根目录 | `<cwd>/embedded-assistsx-practices-docs` |
+| `ASSISTS_MCP_SKILLS_ROOT` | 嵌入的 **assistsx-skills** 根目录 | `<cwd>/embedded-skills` |
 | `ASSISTSX_JS_DOCS_PATH` | `docs:sync` 时 assistsx-js-docs 源仓路径 | `<repo>/../../assistsx-js-docs` |
 | `ASSISTS_DOCS_PATH` | `docs:sync` 时 assists-docs 源仓路径 | `<repo>/../../assists-docs` |
 | `ASSISTSX_PRACTICES_DOCS_PATH` | `docs:sync` 时 assistsx-practices-docs 源仓路径 | `<repo>/../../assistsx-practices-docs` |
+| `ASSISTSX_SKILLS_PATH` | `skills:sync` / `docs:sync` 时 assistsx-skills 源仓路径 | `<repo>/../../assistsx-skills` |
 
 节点/截图/JS/日志一律经 `POST /api/mcp/relay` 转发至已激活的在线设备。
 
@@ -143,6 +145,15 @@ docker run -d --name assists-mcp --restart unless-stopped \
 | assists-docs | Assists Android（`assists-base` / AssistsCore） | `search_assists_docs` | `assists-docs://{sdkVersion}/{id}` |
 | assistsx-practices-docs | Vue 插件工程最佳实践（布局 / 队列 / Step 写法） | `search_assistsx_practices_docs` | `assistsx-practices-docs://{sdkVersion}/{id}` |
 
+### Agent Skills（`skill://`）
+
+| 用途 | URI |
+|------|-----|
+| 索引 | `skill://index.json` |
+| 探针后建 Vue 插件 | `skill://assistsx-js/probe-then-build-vue-plugin/SKILL.md` |
+
+实现「自动化插件 / 发朋友圈」类需求时，先 `resources/read` 上述 SKILL，再探机与脚手架。源仓：`assistsx-skills`；同步：`npm run skills:sync`（亦含于 `docs:sync`）。
+
 文档 list / read / 检索与真机中继相同，需 MCP OAuth 且订阅有效。
 
 ### 迁移说明（破坏性）
@@ -157,12 +168,13 @@ docker run -d --name assists-mcp --restart unless-stopped \
 ### 本地同步文档
 
 ```bash
-npm run docs:sync
+npm run docs:sync    # 含三套 docs + assistsx-skills
+npm run skills:sync  # 仅 skills
 npm run docs:verify
 npm run dev
 ```
 
-发布镜像时 `./build-push-aliyun.sh <tag>` 会强制 `docs:sync`。
+发布镜像时 `./build-push-aliyun.sh <tag>` 会强制 `docs:sync`（含 skills）。
 
 ## 工具一览（节点）
 

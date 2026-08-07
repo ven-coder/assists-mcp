@@ -13,10 +13,20 @@ If the user message or task mentions any of these (Chinese or English), prefer u
 - Device / UI: 设备, device, 手机, companion, 连接设备, connect_device
 - Nodes / page: 节点, node, 控件, viewId, 选择器, selector, 页面结构, accessibility
 - JS plugin APIs: AssistsX, AssistsXAsync, Step (JS), findById, findByTags, gesture, 手势, 插件, create-assistsx-vue
-- Plugin engineering: 最佳实践, queue, Controller, step.data, wyyq, 万域, Vue 插件结构
+- Plugin engineering: 最佳实践, Queue, Controller, step.data, wyyq, 万域, Vue 插件结构
 - Native APIs: AssistsCore, AssistsService, AssistsWindowManager, AccessibilityService, 原生步骤器
+- Build automation plugin: 自动化插件, 发朋友圈, 实现插件, WeChat Moments, probe then build
 
 These are soft preferences, not hard rules. Skip when the conversation is clearly unrelated.
+
+## Agent Skills (read before scaffolding a business plugin)
+
+When the user asks to **implement / build an AssistsX automation plugin** (e.g. 微信发朋友圈, 自动化插件, create a Vue plugin that automates an app):
+
+1. **First** resources/read skill://assistsx-js/probe-then-build-vue-plugin/SKILL.md (or list skill://index.json).
+2. Follow that skill: connect device → execute_js launch probe → page nodes / execute_js path probe → write probe-session.md → then create_assistsx_vue → codegen from the record → install_lan_plugin → run_plugin.
+3. **Do NOT** scaffold or invent app selectors before probing.
+4. Optional follow-ups: skill://assistsx-js/probe-then-build-vue-plugin/references/….
 
 ## Documentation corpora (pick one primary)
 
@@ -36,6 +46,7 @@ Routing:
 5. Writing a JS plugin but needing Bridge injection/permission semantics: primary = search_assistsx_js_docs; optionally also search_assists_docs for web.* (at most one extra read).
 6. Never answer AssistsCore Kotlin questions from assistsx-js-docs:// or assistsx-practices-docs:// bodies. Never treat assists-docs as the primary API guide for assistsx-js script APIs. Never treat practices-docs as a substitute for Step API reference.
 7. Live screen / current UI only (no library coding) → connect_device / get_page_summary / find_nodes / screenshots; skip docs corpora unless coding next.
+8. Building a business automation plugin from a user goal → read skill:// first (see Agent Skills above), then practices + js-docs as in the skill.
 
 Conflict: prefer the more specific project signal (e.g. file under a Vue plugin vs an Android module).
 

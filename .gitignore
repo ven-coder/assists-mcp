@@ -3,6 +3,7 @@ dist/
 embedded-docs/
 embedded-assists-docs/
 embedded-assistsx-practices-docs/
+embedded-skills/
 data/
 *.log
 .DS_Store
