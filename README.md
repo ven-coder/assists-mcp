@@ -68,8 +68,10 @@ npm run dev
 | `ASSISTS_MCP_HTTP_PORT` | HTTP 监听端口 | `3100` |
 | `ASSISTS_MCP_DOCS_ROOT` | 嵌入的 **assistsx-js-docs** 根目录 | `<cwd>/embedded-docs` |
 | `ASSISTS_MCP_ASSISTS_DOCS_ROOT` | 嵌入的 **assists-docs** 根目录 | `<cwd>/embedded-assists-docs` |
+| `ASSISTS_MCP_PRACTICES_DOCS_ROOT` | 嵌入的 **assistsx-practices-docs** 根目录 | `<cwd>/embedded-assistsx-practices-docs` |
 | `ASSISTSX_JS_DOCS_PATH` | `docs:sync` 时 assistsx-js-docs 源仓路径 | `<repo>/../../assistsx-js-docs` |
 | `ASSISTS_DOCS_PATH` | `docs:sync` 时 assists-docs 源仓路径 | `<repo>/../../assists-docs` |
+| `ASSISTSX_PRACTICES_DOCS_PATH` | `docs:sync` 时 assistsx-practices-docs 源仓路径 | `<repo>/../../assistsx-practices-docs` |
 
 节点/截图/JS/日志一律经 `POST /api/mcp/relay` 转发至已激活的在线设备。
 
@@ -139,6 +141,7 @@ docker run -d --name assists-mcp --restart unless-stopped \
 |------|----------|-------------|--------------|
 | assistsx-js-docs | `assistsx-js` 插件 / Vue 脚手架 | `search_assistsx_js_docs` | `assistsx-js-docs://{sdkVersion}/{id}` |
 | assists-docs | Assists Android（`assists-base` / AssistsCore） | `search_assists_docs` | `assists-docs://{sdkVersion}/{id}` |
+| assistsx-practices-docs | Vue 插件工程最佳实践（布局 / 队列 / Step 写法） | `search_assistsx_practices_docs` | `assistsx-practices-docs://{sdkVersion}/{id}` |
 
 文档 list / read / 检索与真机中继相同，需 MCP OAuth 且订阅有效。
 
@@ -163,7 +166,7 @@ npm run dev
 
 ## 工具一览（节点）
 
-常用：`get_page_summary`、`find_nodes`、`get_subtree`、`get_current_page_nodes`、`get_node_screenshot`、`get_screen_screenshot`、`save_page_nodes`、`execute_js`、`get_plugin_logs`、`install_lan_plugin`、`list_plugins`、`run_plugin`、`create_assistsx_vue`、`search_assistsx_js_docs`、`search_assists_docs`。
+常用：`get_page_summary`、`find_nodes`、`get_subtree`、`get_current_page_nodes`、`get_node_screenshot`、`get_screen_screenshot`、`save_page_nodes`、`execute_js`、`get_plugin_logs`、`install_lan_plugin`、`list_plugins`、`run_plugin`、`create_assistsx_vue`、`search_assistsx_js_docs`、`search_assists_docs`、`search_assistsx_practices_docs`。
 
 ## License
 

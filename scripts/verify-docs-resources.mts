@@ -1,11 +1,12 @@
 /**
- * 本地校验：两套文档索引、检索、Resource / search 工具注册
+ * 本地校验：三套文档索引、检索、Resource / search 工具注册
  */
 import { createAssistsMcpServer } from '../src/create-mcp-server.ts'
 import { createMemoryAuthStore } from '../src/auth/auth-store.ts'
 import {
   getAssistsDocsIndex,
   getDocsIndex,
+  getPracticesDocsIndex,
   resetDocsIndexCache,
 } from '../src/docs/load-docs-index.ts'
 import { searchDocs } from '../src/docs/search-docs.ts'
@@ -44,6 +45,24 @@ console.log(
   `OK: loaded ${assistsIndex.entries.length} assists-docs, sdk=${assistsIndex.config.sdkVersion}`,
 )
 
+const practicesIndex = getPracticesDocsIndex()
+if (!practicesIndex) {
+  console.error(
+    'FAIL: assistsx-practices-docs index is null (run npm run docs:sync)',
+  )
+  process.exit(1)
+}
+if (practicesIndex.config.resourceScheme !== 'assistsx-practices-docs') {
+  console.error(
+    'FAIL: expected resourceScheme assistsx-practices-docs, got',
+    practicesIndex.config.resourceScheme,
+  )
+  process.exit(1)
+}
+console.log(
+  `OK: loaded ${practicesIndex.entries.length} assistsx-practices-docs, sdk=${practicesIndex.config.sdkVersion}`,
+)
+
 const jsHits = searchDocs(jsIndex, { query: 'screenshot', limit: 5 })
 if (jsHits.length === 0) {
   console.error('FAIL: JS search screenshot returned 0 hits')
@@ -66,6 +85,19 @@ if (assistsHits.length === 0) {
 console.log(
   'OK: Assists search hits:',
   assistsHits.map((h) => `${h.id}(${h.score})`).join(', '),
+)
+
+const practicesHits = searchDocs(practicesIndex, {
+  query: 'QueueManager',
+  limit: 5,
+})
+if (practicesHits.length === 0) {
+  console.error('FAIL: Practices search QueueManager returned 0 hits')
+  process.exit(1)
+}
+console.log(
+  'OK: Practices search hits:',
+  practicesHits.map((h) => `${h.id}(${h.score})`).join(', '),
 )
 
 const jsEntry = jsIndex.byId.get('core.assistsx-api')
@@ -94,6 +126,20 @@ if (!assistsEntry.uri.startsWith('assists-docs://')) {
 }
 console.log('OK: read core.find-nodes body length', assistsEntry.body.length)
 
+const practicesEntry = practicesIndex.byId.get('practices.vue-plugin-overview')
+if (!practicesEntry || !practicesEntry.body.includes('双维度')) {
+  console.error('FAIL: practices.vue-plugin-overview body missing')
+  process.exit(1)
+}
+if (!practicesEntry.uri.startsWith('assistsx-practices-docs://')) {
+  console.error('FAIL: Practices uri scheme wrong:', practicesEntry.uri)
+  process.exit(1)
+}
+console.log(
+  'OK: read practices.vue-plugin-overview body length',
+  practicesEntry.body.length,
+)
+
 const wrongVersionUri = `assistsx-js-docs://9.9.9/core.assistsx-api`
 const idFromWrong = wrongVersionUri.split('/').pop()
 if (idFromWrong !== 'core.assistsx-api' || !jsIndex.byId.has(idFromWrong)) {
@@ -108,7 +154,11 @@ const tools = Object.keys(
   (server as unknown as { _registeredTools: Record<string, unknown> })
     ._registeredTools,
 )
-for (const name of ['search_assistsx_js_docs', 'search_assists_docs'] as const) {
+for (const name of [
+  'search_assistsx_js_docs',
+  'search_assists_docs',
+  'search_assistsx_practices_docs',
+] as const) {
   if (!tools.includes(name)) {
     console.error(`FAIL: ${name} not registered`, tools)
     process.exit(1)
@@ -127,7 +177,11 @@ const templates = Object.keys(
     }
   )._registeredResourceTemplates,
 )
-for (const name of ['assistsx-js-docs', 'assists-docs'] as const) {
+for (const name of [
+  'assistsx-js-docs',
+  'assists-docs',
+  'assistsx-practices-docs',
+] as const) {
   if (!templates.includes(name)) {
     console.error(`FAIL: resource template ${name} missing`, templates)
     process.exit(1)

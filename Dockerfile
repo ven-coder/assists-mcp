@@ -34,6 +34,7 @@ COPY --from=builder /app/dist ./dist
 # 构建前须先 npm run docs:sync（见 build-push-aliyun.sh）
 COPY embedded-docs ./embedded-docs
 COPY embedded-assists-docs ./embedded-assists-docs
+COPY embedded-assistsx-practices-docs ./embedded-assistsx-practices-docs
 
 EXPOSE 3100
 

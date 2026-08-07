@@ -7,6 +7,7 @@ import path from 'node:path'
 import {
   getEmbeddedAssistsDocsRoot,
   getEmbeddedDocsRoot,
+  getEmbeddedPracticesDocsRoot,
 } from '../config.js'
 import {
   asString,
@@ -17,6 +18,7 @@ import type { DocEntry, DocsConfig, DocsIndex } from './types.js'
 
 let cachedJs: DocsIndex | null | undefined
 let cachedAssists: DocsIndex | null | undefined
+let cachedPractices: DocsIndex | null | undefined
 
 function isDocsConfig(raw: unknown): raw is DocsConfig {
   if (!raw || typeof raw !== 'object') {
@@ -185,8 +187,34 @@ export function getAssistsDocsIndex(): DocsIndex | null {
   return index
 }
 
-/** 测试用：清空两套缓存 */
+/**
+ * assistsx-practices-docs（Vue 插件最佳实践）语料索引
+ */
+export function getPracticesDocsIndex(): DocsIndex | null {
+  if (cachedPractices !== undefined) {
+    return cachedPractices
+  }
+
+  const root = getEmbeddedPracticesDocsRoot()
+  const index = loadDocsIndexFromRoot(root)
+  cachedPractices = index
+
+  if (!index) {
+    console.warn(
+      `[assists-mcp] No assistsx-practices-docs at ${root}; practices docs resources/search disabled. Run: npm run docs:sync`,
+    )
+  } else {
+    console.info(
+      `[assists-mcp] Loaded ${index.entries.length} assistsx-practices-docs (sdk ${index.config.sdkVersion}, scheme ${index.config.resourceScheme}) from ${root}`,
+    )
+  }
+
+  return index
+}
+
+/** 测试用：清空三套缓存 */
 export function resetDocsIndexCache(): void {
   cachedJs = undefined
   cachedAssists = undefined
+  cachedPractices = undefined
 }

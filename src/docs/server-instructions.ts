@@ -13,26 +13,29 @@ If the user message or task mentions any of these (Chinese or English), prefer u
 - Device / UI: 设备, device, 手机, companion, 连接设备, connect_device
 - Nodes / page: 节点, node, 控件, viewId, 选择器, selector, 页面结构, accessibility
 - JS plugin APIs: AssistsX, AssistsXAsync, Step (JS), findById, findByTags, gesture, 手势, 插件, create-assistsx-vue
+- Plugin engineering: 最佳实践, queue, Controller, step.data, wyyq, 万域, Vue 插件结构
 - Native APIs: AssistsCore, AssistsService, AssistsWindowManager, AccessibilityService, 原生步骤器
 
 These are soft preferences, not hard rules. Skip when the conversation is clearly unrelated.
 
-## Documentation corpora (pick one)
+## Documentation corpora (pick one primary)
 
-This server embeds TWO separate doc corpora. Do NOT mix them as the primary source.
+This server embeds THREE separate doc corpora. Do NOT mix them as the primary source.
 
 | Corpus | Search tool | Resource scheme | When to use |
 |--------|-------------|-----------------|-------------|
-| assistsx-js-docs | search_assistsx_js_docs | assistsx-js-docs:// | package.json / imports of "assistsx-js"; create-assistsx-vue; assistsx_plugin_config.json; Vue/Vite AssistsX plugins; JS AssistsX / Step APIs |
+| assistsx-js-docs | search_assistsx_js_docs | assistsx-js-docs:// | package.json / imports of "assistsx-js"; create-assistsx-vue; assistsx_plugin_config.json; JS AssistsX / Step APIs |
 | assists-docs | search_assists_docs | assists-docs:// | Gradle assists-base / assists-web / …; Kotlin AssistsCore / AssistsService / AssistsWindowManager; com.ven.assists; native automation |
+| assistsx-practices-docs | search_assistsx_practices_docs | assistsx-practices-docs:// | Vue plugin project layout, Controller/Queue, interceptors, Step definition patterns (wyyq-style engineering; xiaohongshu Step as writing template — not Xiaohongshu-only recipes) |
 
 Routing:
-1. Detect library from workspace signals (open files, package.json, build.gradle) or explicit user wording.
-2. Call ONLY the matching search_*_docs tool.
+1. Detect intent from workspace signals (open files, package.json, build.gradle) or explicit user wording.
+2. Call ONLY the matching search_*_docs tool as the primary corpus.
 3. resources/read only 1–3 returned uris from that scheme. Do NOT list/read the entire corpus.
-4. Writing a JS plugin but needing Bridge injection/permission semantics: primary = search_assistsx_js_docs; optionally also search_assists_docs for web.* and read at most one extra Native doc.
-5. Never answer AssistsCore Kotlin questions from assistsx-js-docs:// bodies. Never treat assists-docs as the primary API guide for assistsx-js script APIs.
-6. Live screen / current UI only (no library coding) → connect_device / get_page_summary / find_nodes / screenshots; skip docs corpora unless coding next.
+4. Scaffolding a Vue plugin: primary = search_assistsx_practices_docs; then search_assistsx_js_docs for API details (at most 1–3 uris each).
+5. Writing a JS plugin but needing Bridge injection/permission semantics: primary = search_assistsx_js_docs; optionally also search_assists_docs for web.* (at most one extra read).
+6. Never answer AssistsCore Kotlin questions from assistsx-js-docs:// or assistsx-practices-docs:// bodies. Never treat assists-docs as the primary API guide for assistsx-js script APIs. Never treat practices-docs as a substitute for Step API reference.
+7. Live screen / current UI only (no library coding) → connect_device / get_page_summary / find_nodes / screenshots; skip docs corpora unless coding next.
 
 Conflict: prefer the more specific project signal (e.g. file under a Vue plugin vs an Android module).
 

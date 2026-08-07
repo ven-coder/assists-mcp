@@ -64,3 +64,12 @@ export function getEmbeddedAssistsDocsRoot(): string {
   }
   return path.join(process.cwd(), 'embedded-assists-docs')
 }
+
+/** 嵌入的 assistsx-practices-docs（Vue 插件最佳实践）语料根目录 */
+export function getEmbeddedPracticesDocsRoot(): string {
+  const raw = process.env.ASSISTS_MCP_PRACTICES_DOCS_ROOT?.trim()
+  if (raw) {
+    return path.resolve(raw)
+  }
+  return path.join(process.cwd(), 'embedded-assistsx-practices-docs')
+}

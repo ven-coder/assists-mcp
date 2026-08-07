@@ -27,8 +27,10 @@ import { registerAuthStatus } from './tools/auth-status.js'
 import { registerAuthLogout } from './tools/auth-logout.js'
 import { registerSearchAssistsxJsDocs } from './tools/search-assistsx-js-docs.js'
 import { registerSearchAssistsDocs } from './tools/search-assists-docs.js'
+import { registerSearchAssistsxPracticesDocs } from './tools/search-assistsx-practices-docs.js'
 import { registerDocsResources } from './docs/register-docs-resources.js'
 import { registerAssistsDocsResources } from './docs/register-assists-docs-resources.js'
+import { registerAssistsxPracticesDocsResources } from './docs/register-assistsx-practices-docs-resources.js'
 import { ASSISTS_MCP_INSTRUCTIONS } from './docs/server-instructions.js'
 import { instrumentToolCallLogging } from './utils/tool-call-logger.js'
 
@@ -93,6 +95,8 @@ function createAssistsMcpServer(store: AuthStore): McpServer {
   registerSearchAssistsxJsDocs(server)
   registerAssistsDocsResources(server, store)
   registerSearchAssistsDocs(server)
+  registerAssistsxPracticesDocsResources(server, store)
+  registerSearchAssistsxPracticesDocs(server)
 
   return server
 }

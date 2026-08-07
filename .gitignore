@@ -2,6 +2,7 @@ node_modules/
 dist/
 embedded-docs/
 embedded-assists-docs/
+embedded-assistsx-practices-docs/
 data/
 *.log
 .DS_Store
