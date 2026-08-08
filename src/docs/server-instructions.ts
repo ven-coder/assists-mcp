@@ -16,17 +16,27 @@ If the user message or task mentions any of these (Chinese or English), prefer u
 - Plugin engineering: 最佳实践, Queue, Controller, step.data, wyyq, 万域, Vue 插件结构
 - Native APIs: AssistsCore, AssistsService, AssistsWindowManager, AccessibilityService, 原生步骤器
 - Build automation plugin: 自动化插件, 发朋友圈, 实现插件, WeChat Moments, probe then build
+- Troubleshoot plugin: 排查插件, 调试插件, 插件报错, 插件问题, get_plugin_logs, Step failure, selector not found
 
 These are soft preferences, not hard rules. Skip when the conversation is clearly unrelated.
 
-## Agent Skills (read before scaffolding a business plugin)
+## Agent Skills (read the matching skill first)
 
 When the user asks to **implement / build an AssistsX automation plugin** (e.g. 微信发朋友圈, 自动化插件, create a Vue plugin that automates an app):
 
 1. **First** resources/read skill://assistsx-js/probe-then-build-vue-plugin/SKILL.md (or list skill://index.json).
-2. Follow that skill: connect device → execute_js launch probe → page nodes / execute_js path probe → write probe-session.md → then create_assistsx_vue → codegen from the record → install_lan_plugin → run_plugin.
-3. **Do NOT** scaffold or invent app selectors before probing.
-4. Optional follow-ups: skill://assistsx-js/probe-then-build-vue-plugin/references/….
+2. Run that skill’s **applicability gate**: if they are debugging an existing plugin, only asking API questions, or decline probing/scaffold, exit and hand off (e.g. to troubleshoot-plugin-issue) — do not start probe.
+3. If in scope: connect device → execute_js launch probe → page nodes / execute_js path probe → write probe-session.md → then create_assistsx_vue → codegen from the record → install_lan_plugin → run_plugin.
+4. **Do NOT** scaffold or invent app selectors before probing.
+5. Optional follow-ups: skill://assistsx-js/probe-then-build-vue-plugin/references/….
+
+When the user asks to **diagnose / fix a broken AssistsX plugin** (e.g. 排查插件问题, 调试插件, 插件报错, Step 失败, 找不到节点):
+
+1. **First** resources/read skill://assistsx-js/troubleshoot-plugin-issue/SKILL.md.
+2. Run that skill’s **applicability gate**: if the issue is not a plugin runtime fault (e.g. build new plugin, pure API Q&A, OAuth/device connect, native Kotlin), exit the skill and hand off — do not ask for logs.
+3. If in scope: ask log consent + fileName (default \`default\`) → get_plugin_logs → relevance gate → get_page_summary / find_nodes / execute_js; on JS failure read assistsx-js-docs via search + 1–3 URIs.
+4. If log read fails or logs are unrelated to the symptom → ignore logs and MCP-verify only.
+5. Optional follow-ups: skill://assistsx-js/troubleshoot-plugin-issue/references/….
 
 ## Documentation corpora (pick one primary)
 
@@ -46,7 +56,8 @@ Routing:
 5. Writing a JS plugin but needing Bridge injection/permission semantics: primary = search_assistsx_js_docs; optionally also search_assists_docs for web.* (at most one extra read).
 6. Never answer AssistsCore Kotlin questions from assistsx-js-docs:// or assistsx-practices-docs:// bodies. Never treat assists-docs as the primary API guide for assistsx-js script APIs. Never treat practices-docs as a substitute for Step API reference.
 7. Live screen / current UI only (no library coding) → connect_device / get_page_summary / find_nodes / screenshots; skip docs corpora unless coding next.
-8. Building a business automation plugin from a user goal → read skill:// first (see Agent Skills above), then practices + js-docs as in the skill.
+8. Building a business automation plugin from a user goal → read skill://assistsx-js/probe-then-build-vue-plugin/SKILL.md first, then practices + js-docs as in the skill.
+9. Diagnosing a plugin runtime issue → read skill://assistsx-js/troubleshoot-plugin-issue/SKILL.md first; use get_plugin_logs only after user consent.
 
 Conflict: prefer the more specific project signal (e.g. file under a Vue plugin vs an Android module).
 

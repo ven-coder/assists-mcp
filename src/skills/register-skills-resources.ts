@@ -85,9 +85,10 @@ export function registerSkillsResources(
       title: 'AssistsX Agent Skills',
       description:
         'Agent Skills workflow corpus (skill://{product}/{skillName}/SKILL.md). ' +
-        'Use when implementing AssistsX Vue automation plugins: probe device with ' +
-        'execute_js / nodes, record, then scaffold and codegen. ' +
-        'Primary skill: skill://assistsx-js/probe-then-build-vue-plugin/SKILL.md. ' +
+        'Build: skill://assistsx-js/probe-then-build-vue-plugin/SKILL.md ' +
+        '(probe with execute_js / nodes, then scaffold). ' +
+        'Troubleshoot: skill://assistsx-js/troubleshoot-plugin-issue/SKILL.md ' +
+        '(logs + page nodes + execute_js). ' +
         'Requires MCP OAuth (Cursor Connect) and an active subscription. ' +
         'Do not list/read every skill file; read SKILL.md first, then 1–2 references.',
       mimeType: 'text/markdown',

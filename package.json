@@ -1,6 +1,6 @@
 {
   "name": "assists-mcp",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "description": "MCP server for AssistsX — cloud relay to companion devices and accessibility node JSON",
   "type": "module",
   "license": "MIT",

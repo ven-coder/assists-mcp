@@ -151,8 +151,9 @@ docker run -d --name assists-mcp --restart unless-stopped \
 |------|-----|
 | 索引 | `skill://index.json` |
 | 探针后建 Vue 插件 | `skill://assistsx-js/probe-then-build-vue-plugin/SKILL.md` |
+| 排查插件问题 | `skill://assistsx-js/troubleshoot-plugin-issue/SKILL.md` |
 
-实现「自动化插件 / 发朋友圈」类需求时，先 `resources/read` 上述 SKILL，再探机与脚手架。源仓：`assistsx-skills`；同步：`npm run skills:sync`（亦含于 `docs:sync`）。
+实现「自动化插件 / 发朋友圈」类需求时，先 `resources/read` 建插件 SKILL，再探机与脚手架。排查「插件报错 / Step 失败」时，先读排查 SKILL（询问日志权限 → `get_plugin_logs` → 节点 / `execute_js`）。源仓：`assistsx-skills`；同步：`npm run skills:sync`（亦含于 `docs:sync`）。
 
 文档 list / read / 检索与真机中继相同，需 MCP OAuth 且订阅有效。
 
