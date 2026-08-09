@@ -20,6 +20,7 @@ import { registerGetConnectionStatus } from './tools/get-connection-status.js'
 import { registerDisconnectDevice } from './tools/disconnect-device.js'
 import { registerExecuteJs } from './tools/execute-js.js'
 import { registerGetPluginLogs } from './tools/get-plugin-logs.js'
+import { registerGetJsRunLogs } from './tools/get-mcp-js-run-logs.js'
 import { registerInstallLanPlugin } from './tools/install-lan-plugin.js'
 import { registerListPlugins } from './tools/list-plugins.js'
 import { registerRunPlugin } from './tools/run-plugin.js'
@@ -86,6 +87,7 @@ function createAssistsMcpServer(store: AuthStore): McpServer {
   registerGetNodeScreenshot(server)
   registerExecuteJs(server)
   registerGetPluginLogs(server)
+  registerGetJsRunLogs(server)
   registerInstallLanPlugin(server)
   registerListPlugins(server)
   registerRunPlugin(server)

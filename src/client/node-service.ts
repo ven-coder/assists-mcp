@@ -8,6 +8,7 @@ import {
   cloudCaptureCurrentPage,
   cloudCaptureCurrentPageWithImage,
   cloudExecuteJs,
+  cloudFetchJsRunLogs,
   cloudFetchPluginLogs,
   cloudInstallLanPlugin,
   cloudListPlugins,
@@ -67,6 +68,46 @@ export async function executeJs(
   request: ExecuteJsRequest,
 ): Promise<ExecuteJsResponse> {
   return cloudExecuteJs(request)
+}
+
+export type FetchJsRunLogsRequest = {
+  date?: string
+  fromTime?: number
+  toTime?: number
+  limit?: number
+  includeCode?: boolean
+}
+
+export type JsRunLogRecord = {
+  id: string
+  timestamp: number
+  date: string
+  receivedCode?: string
+  executedCode?: string
+  receivedCodeLength?: number
+  executedCodeLength?: number
+  ok: boolean
+  result?: unknown
+  error?: string
+  code?: string
+  timeoutMs?: number
+  autoClose?: boolean
+  elapsedMs?: number
+}
+
+export type JsRunLogsResponse = {
+  total: number
+  records: JsRunLogRecord[]
+}
+
+/**
+ * 经云端中继读取设备上的 MCP JS 执行日志
+ */
+export async function fetchJsRunLogs(
+  _baseUrl: string,
+  request: FetchJsRunLogsRequest = {},
+): Promise<JsRunLogsResponse> {
+  return cloudFetchJsRunLogs(request)
 }
 
 export type FetchPluginLogsRequest = {

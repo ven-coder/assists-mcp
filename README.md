@@ -179,7 +179,7 @@ npm run dev
 
 ## 工具一览（节点）
 
-常用：`get_page_summary`、`find_nodes`、`get_subtree`、`get_current_page_nodes`、`get_node_screenshot`、`get_screen_screenshot`、`save_page_nodes`、`execute_js`、`get_plugin_logs`、`install_lan_plugin`、`list_plugins`、`run_plugin`、`create_assistsx_vue`、`search_assistsx_js_docs`、`search_assists_docs`、`search_assistsx_practices_docs`。
+常用：`get_page_summary`、`find_nodes`、`get_subtree`、`get_current_page_nodes`、`get_node_screenshot`、`get_screen_screenshot`、`save_page_nodes`、`execute_js`、`get_plugin_logs`、`get_mcp_js_run_logs`、`install_lan_plugin`、`list_plugins`、`run_plugin`、`create_assistsx_vue`、`search_assistsx_js_docs`、`search_assists_docs`、`search_assistsx_practices_docs`。
 
 ## License
 

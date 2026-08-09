@@ -17,6 +17,7 @@ If the user message or task mentions any of these (Chinese or English), prefer u
 - Native APIs: AssistsCore, AssistsService, AssistsWindowManager, AccessibilityService, 原生步骤器
 - Build automation plugin: 自动化插件, 发朋友圈, 实现插件, WeChat Moments, probe then build
 - Troubleshoot plugin: 排查插件, 调试插件, 插件报错, 插件问题, get_plugin_logs, Step failure, selector not found
+- Debug execute_js: JS 执行日志, 执行记录, get_mcp_js_run_logs, 为什么 execute_js 没效果
 
 These are soft preferences, not hard rules. Skip when the conversation is clearly unrelated.
 
@@ -78,4 +79,8 @@ Three layers of "ok":
 3. \`result\` → AssistsX / AssistsXAsync business value after SDK unwrap.
 
 Examples: \`{ ok: true, result: false }\` = click/gesture failed; \`{ ok: true, result: [] }\` = find miss; \`{ ok: true, result: null }\` = script had no return. Always check \`result\` length/boolean/nodeId. Prefer \`return { found, nodeId, clicked, pkg }\`. SDK \`timeout\` is seconds; \`execute_js.timeoutMs\` is milliseconds.
+
+## execute_js history (get_mcp_js_run_logs)
+
+When diagnosing why a past execute_js call behaved unexpectedly (e.g. found no nodes, returned null, or failed silently), use get_mcp_js_run_logs to read the device-side execution records. Filter by date (yyyy-MM-dd) or a from/to timestamp range; pass includeCode=true to see the exact code that ran (receivedCode + trimmed executedCode). The device keeps only the newest 100 records.
 `.trim()

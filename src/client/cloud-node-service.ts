@@ -11,9 +11,11 @@ import type {
   DataPaths,
   ExecuteJsRequest,
   ExecuteJsResponse,
+  FetchJsRunLogsRequest,
   FetchPluginLogsRequest,
   InstallLanPluginRequest,
   InstallLanPluginResponse,
+  JsRunLogsResponse,
   ListPluginsResponse,
   NodeLookupScope,
   PluginLogsResponse,
@@ -176,6 +178,18 @@ export async function cloudFetchPluginLogs(
     packageName: request.packageName,
     fileName: request.fileName,
     maxChars: request.maxChars,
+  })
+}
+
+export async function cloudFetchJsRunLogs(
+  request: FetchJsRunLogsRequest = {},
+): Promise<JsRunLogsResponse> {
+  return relayRpc<JsRunLogsResponse>('js_run_logs', {
+    date: request.date,
+    from: request.fromTime,
+    to: request.toTime,
+    limit: request.limit,
+    includeCode: request.includeCode,
   })
 }
 
