@@ -13,7 +13,10 @@ const inputSchema = {
     .min(1)
     .describe(
       'JavaScript to run in the AssistsX MCP Runner float window. ' +
-        'AssistsX, AssistsXAsync, Step, and Node are injected. Return a JSON-serializable value.',
+        'AssistsX, AssistsXAsync, Step, and Node are injected. Return a JSON-serializable value. ' +
+        'SDK methods already return business values (boolean / Node[] / string); ' +
+        'false or [] means the operation found nothing or failed — not a Runner crash. ' +
+        'Prefer returning a structured object, e.g. { found, nodeId, clicked }.',
     ),
   timeoutMs: z
     .number()
@@ -47,6 +50,9 @@ export function registerExecuteJs(server: McpServer): void {
         'Open an AssistsX floating WebView on the connected device, load the MCP JS Runner page, ' +
         'and execute the given JavaScript with AssistsX / AssistsXAsync / Step / Node available. ' +
         'Requires AssistsX Settings → MCP → 允许远程执行 JS. ' +
+        'Response envelope: { ok, result?, error?, code? }. ' +
+        'ok=true only means the script finished without throw/timeout; business success is in result ' +
+        '(e.g. result:false for failed click, result:[] for find miss). ' +
         'Set autoClose=false to keep the float window open after execution.',
       inputSchema,
     },
@@ -58,6 +64,10 @@ export function registerExecuteJs(server: McpServer): void {
           timeoutMs: args.timeoutMs,
           autoClose: args.autoClose,
         })
+        if (result && typeof result === 'object' && result.ok === false) {
+          const detail = [result.error, result.code].filter(Boolean).join(' | ')
+          return errResult(new Error(detail || 'JS execution failed'))
+        }
         return okResult(result)
       } catch (err) {
         return errResult(err)

@@ -68,4 +68,14 @@ This MCP uses standard OAuth 2.1 at the transport layer. The client (e.g. Cursor
 ## Device automation tools
 
 For live device UI inspection use connect_device / get_page_summary / find_nodes / screenshots as needed. Prefer slim summaries over full trees.
+
+## execute_js return values (do not misread)
+
+Three layers of "ok":
+
+1. MCP/transport error → tool \`isError\` (relay/device offline).
+2. Runner envelope \`ok\` → script finished without throw/timeout (not business success).
+3. \`result\` → AssistsX / AssistsXAsync business value after SDK unwrap.
+
+Examples: \`{ ok: true, result: false }\` = click/gesture failed; \`{ ok: true, result: [] }\` = find miss; \`{ ok: true, result: null }\` = script had no return. Always check \`result\` length/boolean/nodeId. Prefer \`return { found, nodeId, clicked, pkg }\`. SDK \`timeout\` is seconds; \`execute_js.timeoutMs\` is milliseconds.
 `.trim()
