@@ -80,6 +80,10 @@ Three layers of "ok":
 
 Examples: \`{ ok: true, result: false }\` = click/gesture failed; \`{ ok: true, result: [] }\` = find miss; \`{ ok: true, result: null }\` = script had no return. Always check \`result\` length/boolean/nodeId. Prefer \`return { found, nodeId, clicked, pkg }\`. SDK \`timeout\` is seconds; \`execute_js.timeoutMs\` is milliseconds.
 
+## execute_js gesture signature (avoid these pitfalls)
+
+\`AssistsXAsync.performLinearGesture(startPoint, endPoint, { duration?, timeout? })\` takes TWO point objects plus an options object — NOT an array of points plus a duration. Wrong form \`performLinearGesture([p1, p2], 300)\` makes native arg parsing throw before the gesture is dispatched; the Runner then returns an empty string \`""\` as \`result\` (which looks like success but did nothing). \`Step.performLinearGesture\`, \`AssistsX.performLinearGesture\`, and \`AssistsXAsync.performLinearGesture\` all share the same signature. \`clickByGesture(x, y, duration?)\` is fine as-is.
+
 ## execute_js history (get_mcp_js_run_logs)
 
 When diagnosing why a past execute_js call behaved unexpectedly (e.g. found no nodes, returned null, or failed silently), use get_mcp_js_run_logs to read the device-side execution records. Filter by date (yyyy-MM-dd) or a from/to timestamp range; pass includeCode=true to see the exact code that ran (receivedCode + trimmed executedCode). The device keeps only the newest 100 records.

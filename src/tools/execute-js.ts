@@ -16,7 +16,9 @@ const inputSchema = {
         'AssistsX, AssistsXAsync, Step, and Node are injected. Return a JSON-serializable value. ' +
         'SDK methods already return business values (boolean / Node[] / string); ' +
         'false or [] means the operation found nothing or failed — not a Runner crash. ' +
-        'Prefer returning a structured object, e.g. { found, nodeId, clicked }.',
+        'Prefer returning a structured object, e.g. { found, nodeId, clicked }. ' +
+        'NOTE: AssistsXAsync.performLinearGesture takes (startPoint, endPoint, { duration, timeout }) ' +
+        '— two point objects, NOT an array+number; a wrong call returns an empty string "" instead of boolean.',
     ),
   timeoutMs: z
     .number()
