@@ -61,7 +61,7 @@ export function registerSearchAssistsxPracticesDocs(server: McpServer): void {
         'Workspace signals: assistsx-plugin-*, create-assistsx-vue, Vue plugin under AssistsX host. ' +
         'Do NOT use as primary AssistsX/Step API docs — call search_assistsx_js_docs. ' +
         'Do NOT use for Kotlin AssistsCore — call search_assists_docs. ' +
-        'Requires MCP OAuth (Cursor Connect) and an active subscription. ' +
+        'Requires MCP OAuth (e.g. in Cursor / Claude Code / Codex / OpenCode) and an active subscription. ' +
         'Workflow: (1) search with a short query; (2) resources/read only 1–3 hit uris ' +
         '(scheme assistsx-practices-docs://); (3) then write code. ' +
         'Returns metadata only — NOT full markdown. Skip unrelated tasks.',

@@ -46,7 +46,7 @@ export function registerDocsResources(
         '(assistsx-js-docs://{sdkVersion}/{id}). ' +
         'Use when the project depends on assistsx-js / create-assistsx-vue. ' +
         'Do NOT use for pure Kotlin AssistsCore apps — use assists-docs / search_assists_docs instead. ' +
-        'Requires MCP OAuth (Cursor Connect) and an active subscription. ' +
+        'Requires MCP OAuth (e.g. in Cursor / Claude Code / Codex / OpenCode) and an active subscription. ' +
         'Workflow: search_assistsx_js_docs, then resources/read only 1–3 uris. ' +
         'Do not read the entire corpus.',
       mimeType: 'text/markdown',

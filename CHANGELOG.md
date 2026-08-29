@@ -14,3 +14,4 @@
 - **新增**：本地 JSONL 诊断日志（`ASSISTS_MCP_LOG_DIR` 指定目录，单文件 20MB 轮转），排查「工具失败 / 超时 / 离线」无需 adb
 - **新增**：`ASSISTS_MCP_VERBOSE=1` 记录工具调用的完整参数与结果（默认仅脱敏摘要）
 - **新增**：`server_fetch` 失败（HTTP 状态 / 错误码 / 响应体）、HTTP 请求耗时与异常等关键事件写入诊断日志
+- **新增**：文档与工具描述全面兼容多 MCP 客户端（Cursor / Claude Code / Codex / OpenCode）——README 补充各端接入命令与多端授权并存说明，服务器指令新增 OCR 软触发关键词

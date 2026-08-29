@@ -54,7 +54,7 @@ export function registerGetCurrentPageNodes(server: McpServer): void {
       description:
         'Fetch the current Android page accessibility node tree from AssistsX Node Analysis Service. ' +
         'Default mode=slim prunes empty nodes and returns compact fields for automation ' +
-        '(preferred for Cursor Agent + assistsx-js). Use mode=raw only when full fields are required. ' +
+        '(preferred for MCP client agents + assistsx-js). Use mode=raw only when full fields are required. ' +
         'Always includes screenWidth and screenHeight. Prefer find_nodes / get_page_summary for smaller context.',
       inputSchema,
     },

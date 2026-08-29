@@ -19,7 +19,7 @@ export function getAssistsMcpHttpPort(): number {
   return Number.isFinite(n) && n > 0 ? n : DEFAULT_HTTP_PORT
 }
 
-/** MCP Resource 标识（须与 Cursor mcp.json url 一致） */
+/** MCP Resource 标识（须与各客户端 MCP 配置 url 一致） */
 export function getMcpResourceUrl(): string {
   const raw =
     process.env.ASSISTS_MCP_RESOURCE_URL?.trim() ||

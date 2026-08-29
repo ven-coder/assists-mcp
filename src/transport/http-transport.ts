@@ -14,6 +14,8 @@ import {
 import { createMemoryAuthStore, type AuthStore } from '../auth/auth-store.js'
 import { extractBearerToken, isUsableMcpAccessToken } from '../auth/bearer.js'
 import { createAssistsMcpServer } from '../create-mcp-server.js'
+import { logEvent } from '../utils/file-logger.js'
+import { getTraceId } from '../utils/trace.js'
 
 async function readRequestBody(req: IncomingMessage): Promise<unknown> {
   const chunks: Buffer[] = []
@@ -86,7 +88,7 @@ function sendUnauthorized(res: ServerResponse): void {
       jsonrpc: '2.0',
       error: {
         code: -32001,
-        message: 'Unauthorized. Complete MCP OAuth in the client (e.g. Cursor Connect).',
+        message: 'Unauthorized. Complete MCP OAuth in the client (e.g. Cursor / Claude Code / Codex / OpenCode).',
       },
       id: null,
     },
@@ -166,6 +168,8 @@ export async function startHttpTransport(): Promise<void> {
       return
     }
 
+    const startedAt = Date.now()
+
     try {
       const parsedBody =
         req.method === 'POST' ? await readRequestBody(req) : undefined
@@ -176,6 +180,14 @@ export async function startHttpTransport(): Promise<void> {
       const bearer = extractBearerToken(req)
       if (!bearer || !isUsableMcpAccessToken(bearer)) {
         sendUnauthorized(res)
+        logEvent('http_request', {
+          traceId: getTraceId(),
+          method: req.method,
+          path: pathname,
+          sessionId: sessionId ?? null,
+          status: res.statusCode,
+          durationMs: Date.now() - startedAt,
+        })
         return
       }
 
@@ -197,6 +209,14 @@ export async function startHttpTransport(): Promise<void> {
           },
           id: null,
         })
+        logEvent('http_request', {
+          traceId: getTraceId(),
+          method: req.method,
+          path: pathname,
+          sessionId: sessionId ?? null,
+          status: 400,
+          durationMs: Date.now() - startedAt,
+        })
         return
       }
 
@@ -206,15 +226,39 @@ export async function startHttpTransport(): Promise<void> {
           error: { code: -32603, message: 'Internal server error' },
           id: null,
         })
+        logEvent('http_request', {
+          traceId: getTraceId(),
+          method: req.method,
+          path: pathname,
+          sessionId: sessionId ?? null,
+          status: 500,
+          durationMs: Date.now() - startedAt,
+        })
         return
       }
 
-      // 每请求用 Cursor 当前 Bearer 更新 session 凭证（无 refresh；由客户端刷新）
+      // 每请求用客户端当前 Bearer 更新 session 凭证（无 refresh；由客户端刷新）
       await entry.authStore.save(bearer, '')
 
       await entry.transport.handleRequest(req, res, parsedBody)
+      logEvent('http_request', {
+        traceId: getTraceId(),
+        method: req.method,
+        path: pathname,
+        sessionId: sessionId ?? null,
+        status: res.statusCode,
+        durationMs: Date.now() - startedAt,
+      })
     } catch (err) {
       console.error('assists-mcp HTTP request error:', err)
+      logEvent('http_request_error', {
+        traceId: getTraceId(),
+        method: req.method,
+        path: pathname,
+        error: err instanceof Error ? err.message : String(err),
+        stack: err instanceof Error ? err.stack : undefined,
+        durationMs: startedAt ? Date.now() - startedAt : undefined,
+      })
       if (!res.headersSent) {
         sendJson(res, 500, {
           jsonrpc: '2.0',

@@ -57,7 +57,7 @@ export async function ensureAuthenticated(): Promise<void> {
   const status = await fetchAuthStatus()
   if (!status.authenticated) {
     throw new Error(
-      'Not signed in. Complete MCP OAuth in the client (e.g. Cursor Connect).',
+      'Not signed in. Complete MCP OAuth in the client (e.g. Cursor / Claude Code / Codex / OpenCode).',
     )
   }
 }
@@ -69,7 +69,7 @@ export async function ensureAuthAndSubscription(): Promise<void> {
   const status = await fetchAuthStatus()
   if (!status.authenticated) {
     throw new Error(
-      'Not signed in. Complete MCP OAuth in the client (e.g. Cursor Connect).',
+      'Not signed in. Complete MCP OAuth in the client (e.g. Cursor / Claude Code / Codex / OpenCode).',
     )
   }
   if (!status.membershipEnabled) {

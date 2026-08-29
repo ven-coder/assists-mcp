@@ -15,7 +15,7 @@ export function registerAuthStatus(server: McpServer): void {
       title: 'Assists auth status',
       description:
         'Return assists-server sign-in and subscription status for the current MCP OAuth Bearer. ' +
-        'If authenticated=false, complete OAuth in the MCP client (e.g. Cursor Connect). ' +
+        'If authenticated=false, complete OAuth in your MCP client (e.g. Cursor / Claude Code / Codex / OpenCode). ' +
         'Do not use device-code login tools.',
       inputSchema: {},
     },

@@ -1,6 +1,6 @@
 /**
  * MCP 云端凭证：每个 Streamable HTTP session 内存隔离
- * 由 Cursor OAuth Bearer 灌入；refresh 由 Cursor 持有
+ * 由各客户端 OAuth Bearer 灌入；refresh 由客户端持有
  */
 
 export type AuthCredentials = {

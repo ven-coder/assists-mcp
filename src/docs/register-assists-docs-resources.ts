@@ -47,7 +47,7 @@ export function registerAssistsDocsResources(
         'Use when the project depends on assists-base / AssistsCore. ' +
         'Do NOT use as the primary docs for writing assistsx-js plugin scripts — ' +
         'use assistsx-js-docs / search_assistsx_js_docs instead. ' +
-        'Requires MCP OAuth (Cursor Connect) and an active subscription. ' +
+        'Requires MCP OAuth (e.g. in Cursor / Claude Code / Codex / OpenCode) and an active subscription. ' +
         'Workflow: search_assists_docs, then resources/read only 1–3 uris. ' +
         'Do not read the entire corpus.',
       mimeType: 'text/markdown',

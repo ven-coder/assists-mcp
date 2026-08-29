@@ -6,11 +6,13 @@
 import './load-env.js'
 import { getAssistsServerUrl } from './config.js'
 import { startHttpTransport } from './transport/http-transport.js'
+import { logEvent } from './utils/file-logger.js'
 
 async function main(): Promise<void> {
   console.error(
     `assists-mcp — cloud relay via ${getAssistsServerUrl()}`,
   )
+  logEvent('mcp_start', { serverUrl: getAssistsServerUrl() })
   await startHttpTransport()
 }
 

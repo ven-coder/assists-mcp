@@ -5,6 +5,8 @@
 import { getAssistsServerUrl } from '../config.js'
 import { getAuthStore } from './auth-context.js'
 import type { AuthStore } from './auth-store.js'
+import { getTraceId } from '../utils/trace.js'
+import { logEvent } from '../utils/file-logger.js'
 
 export type ServerEnvelope<T> = {
   success: boolean
@@ -80,6 +82,11 @@ function normalizeBaseUrl(baseUrl?: string): string {
   return (baseUrl ?? getAssistsServerUrl()).replace(/\/+$/, '')
 }
 
+function bodyPreview(bodyText: string): string {
+  if (bodyText.length <= 1200) return bodyText
+  return `${bodyText.slice(0, 1200)}…[len=${bodyText.length}]`
+}
+
 async function refreshAccessToken(
   store: AuthStore,
   refreshToken: string,
@@ -97,6 +104,12 @@ async function refreshAccessToken(
     })
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err)
+    logEvent('server_fetch_network_error', {
+      traceId: getTraceId(),
+      method: 'POST',
+      url,
+      error: msg,
+    })
     throw new Error(`Failed to reach assists-server at ${url}: ${msg}`)
   }
 
@@ -109,7 +122,7 @@ async function refreshAccessToken(
     await store.clear()
     throw new Error(
       body?.msg ||
-        'Session expired. Complete MCP OAuth (Cursor Connect) to sign in again.',
+        'Session expired. Complete MCP OAuth (e.g. Cursor / Claude Code / Codex / OpenCode Connect) to sign in again.',
     )
   }
 
@@ -177,7 +190,17 @@ export async function serverFetch(
     if (!init.skipAuth && token) {
       headers.Authorization = `Bearer ${token}`
     }
-    return fetch(url, { ...init, headers })
+    try {
+      return await fetch(url, { ...init, headers })
+    } catch (err) {
+      logEvent('server_fetch_network_error', {
+        traceId: getTraceId(),
+        method: init.method ?? 'GET',
+        url,
+        error: err instanceof Error ? err.message : String(err),
+      })
+      throw err
+    }
   }
 
   let token = init.skipAuth ? null : await getAccessToken(store)
@@ -200,6 +223,9 @@ export async function serverFetchJson<T>(
   path: string,
   init: ServerRequestInit = {},
 ): Promise<T> {
+  const url = path.startsWith('http')
+    ? path
+    : `${normalizeBaseUrl()}${path.startsWith('/') ? path : `/${path}`}`
   const response = await serverFetch(path, init)
   const bodyText = await response.text().catch(() => '')
   let parsed: ServerEnvelope<T> | null = null
@@ -219,6 +245,15 @@ export async function serverFetchJson<T>(
       response.statusText ||
       `HTTP ${response.status}`
     const code = parsed?.code ? ` (${parsed.code})` : ''
+    logEvent('server_fetch_failed', {
+      traceId: getTraceId(),
+      method: init.method ?? 'GET',
+      url,
+      status: response.status,
+      code: parsed?.code ?? null,
+      message,
+      body: bodyPreview(bodyText),
+    })
     if (parsed?.code === SUBSCRIPTION_EXPIRED) {
       throw new Error(`会员到期${code}。请续费后继续使用云端中继。`)
     }

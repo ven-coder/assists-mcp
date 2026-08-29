@@ -51,7 +51,7 @@ export function registerAssistsxPracticesDocsResources(
         'Use when scaffolding or structuring Vue/Vite AssistsX plugins (e.g. wyyq-style). ' +
         'Do NOT use as the primary AssistsX/Step API reference — use assistsx-js-docs / ' +
         'search_assistsx_js_docs. Do NOT use for Kotlin AssistsCore — use assists-docs. ' +
-        'Requires MCP OAuth (Cursor Connect) and an active subscription. ' +
+        'Requires MCP OAuth (e.g. in Cursor / Claude Code / Codex / OpenCode) and an active subscription. ' +
         'Workflow: search_assistsx_practices_docs, then resources/read only 1–3 uris. ' +
         'Do not read the entire corpus.',
       mimeType: 'text/markdown',

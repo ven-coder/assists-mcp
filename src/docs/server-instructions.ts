@@ -18,6 +18,7 @@ If the user message or task mentions any of these (Chinese or English), prefer u
 - Build automation plugin: 自动化插件, 发朋友圈, 实现插件, WeChat Moments, probe then build
 - Troubleshoot plugin: 排查插件, 调试插件, 插件报错, 插件问题, get_plugin_logs, Step failure, selector not found
 - Debug execute_js: JS 执行日志, 执行记录, get_mcp_js_run_logs, 为什么 execute_js 没效果
+- OCR screen text: OCR, 文字识别, 识别屏幕文字, 文字位置, 词组定位, ocr_screen_texts, find_text_position, recognizeTextInScreenshot
 
 These are soft preferences, not hard rules. Skip when the conversation is clearly unrelated.
 
@@ -64,11 +65,13 @@ Conflict: prefer the more specific project signal (e.g. file under a Vue plugin 
 
 ## Authentication
 
-This MCP uses standard OAuth 2.1 at the transport layer. The client (e.g. Cursor) must Connect / authorize in the MCP panel. Do not invent device-code or auth_login flows.
+This MCP uses standard OAuth 2.1 at the transport layer. The MCP client (e.g. Cursor / Claude Code / Codex / OpenCode) must Connect / authorize in its MCP panel. Do not invent device-code or auth_login flows.
 
 ## Device automation tools
 
 For live device UI inspection use connect_device / get_page_summary / find_nodes / screenshots as needed. Prefer slim summaries over full trees.
+
+When the accessibility tree has no stable viewId/text (or you need visual text), use ocr_screen_texts / find_text_position instead: they capture the screen and run on-device ML Kit Chinese OCR. Requires Android 11+/API 30 and screen capture capability. Prefer find_nodes / findById / findByTags first (cheaper, more stable); use OCR as fallback. Recognition auto-hides overlays and is slower — budget the timeoutMs (default 60s). Use returned centerX/centerY with a gesture-click to tap.
 
 ## execute_js return values (do not misread)
 

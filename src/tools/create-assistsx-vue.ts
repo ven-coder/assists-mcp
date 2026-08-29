@@ -13,7 +13,7 @@ import { errResult, okResult } from '../utils/mcp-response.js'
 const CREATE_PACKAGE = 'create-assistsx-vue@latest'
 
 const RUN_ON_USER_MACHINE =
-  'Run these shell commands on the USER computer via the Cursor Agent local terminal. ' +
+  'Run these shell commands on the USER computer via your local Agent terminal. ' +
   'This MCP server is remote and cannot create projects, run npx, or access the user filesystem. ' +
   'Do NOT execute npx/npm on the MCP host.'
 
@@ -195,7 +195,7 @@ export function registerCreateAssistsxVue(server: McpServer): void {
         'via create-assistsx-vue (assistsx-js, router examples, StepImpl samples). ' +
         'Does NOT write files or run npx on the MCP server (MCP is remote). ' +
         'CRITICAL: The Agent must execute the returned shell/npx/npm commands on the USER computer ' +
-        'via the Cursor Agent local terminal — never on the hosted MCP host. ' +
+        'via your local Agent terminal — never on the hosted MCP host. ' +
         'Supports location=here (--here) or location=path (new folder). ' +
         'If location is omitted, returns a choice guide. Prefer absolute targetPath on the USER computer; do not invent paths.',
       inputSchema,

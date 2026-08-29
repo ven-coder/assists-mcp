@@ -89,7 +89,7 @@ export function registerSkillsResources(
         '(probe with execute_js / nodes, then scaffold). ' +
         'Troubleshoot: skill://assistsx-js/troubleshoot-plugin-issue/SKILL.md ' +
         '(logs + page nodes + execute_js). ' +
-        'Requires MCP OAuth (Cursor Connect) and an active subscription. ' +
+        'Requires MCP OAuth (e.g. in Cursor / Claude Code / Codex / OpenCode) and an active subscription. ' +
         'Do not list/read every skill file; read SKILL.md first, then 1–2 references.',
       mimeType: 'text/markdown',
     },

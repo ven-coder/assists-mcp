@@ -60,7 +60,7 @@ export function registerSearchAssistsDocs(server: McpServer): void {
         'AssistsCore.init; user asks for native automation. ' +
         'Do NOT use as the primary docs for writing assistsx-js plugin scripts — call search_assistsx_js_docs. ' +
         'When writing a JS plugin but needing Bridge injection/permission semantics, you may also search here for web.* docs (at most one extra read). ' +
-        'Requires MCP OAuth (Cursor Connect) and an active subscription. ' +
+        'Requires MCP OAuth (e.g. in Cursor / Claude Code / Codex / OpenCode) and an active subscription. ' +
         'Workflow: (1) search with a short query (optional tag/api); ' +
         '(2) resources/read only 1–3 hit uris (scheme assists-docs://); (3) then write code. ' +
         'Returns metadata only — NOT full markdown. Skip unrelated tasks. Do NOT dump the entire docs list.',

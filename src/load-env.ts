@@ -1,5 +1,5 @@
 /**
- * 启动时加载项目根目录 .env（不覆盖已有 process.env，便于命令行/Cursor 覆盖）
+ * 启动时加载项目根目录 .env（不覆盖已有 process.env，便于命令行/客户端环境覆盖）
  */
 
 import path from 'node:path'

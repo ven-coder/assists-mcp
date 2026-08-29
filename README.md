@@ -1,8 +1,8 @@
 # assists-mcp
 
-AssistsX Companion 的 MCP Server：经 **assists-server 云端中继**连接手机端 `assistsx_platform`，为 Cursor Agent 编写 `assistsx-js` 自动化提供页面节点信息与截图。
+AssistsX Companion 的 MCP Server：经 **assists-server 云端中继**连接手机端 `assistsx_platform`，为 Cursor / Claude Code / Codex / OpenCode 等 MCP 客户端的 Agent 编写 `assistsx-js` 自动化提供页面节点信息与截图。
 
-仅支持 **Streamable HTTP**（远端托管）。鉴权为 **MCP 规范 OAuth 2.1**：Cursor Connect 浏览器授权后自行保存 Bearer，请求带 `Authorization: Bearer …`。
+仅支持 **Streamable HTTP**（远端托管）。鉴权为 **MCP 规范 OAuth 2.1**：各客户端经浏览器授权后自行保存 Bearer，请求带 `Authorization: Bearer …`。凡支持 Streamable HTTP + OAuth 2.1 的 MCP 客户端均可接入，多端可同时授权同一账号（再次授权不顶替旧客户端）。
 
 默认以 **slim / 查询 / 摘要** 降低回灌上下文的 token；完整树可落盘后再按需读取。
 
@@ -12,7 +12,7 @@ AssistsX Companion 的 MCP Server：经 **assists-server 云端中继**连接手
 2. 手机登录账号，设置中打开 **MCP → 云端 MCP 连接**（并保持「当前 MCP 设备」开启）  
 3. （可选）设置中打开 **MCP → 允许远程执行 JS**，供 `execute_js` 使用  
 4. 本机或公网可访问 assists-server（OAuth AS）与本 MCP（RS）  
-5. Cursor 已配置并 Connect 本 MCP（`url` 指向 HTTP MCP）
+5. MCP 客户端已按对应接入教程配置并 Connect 本 MCP（`url` 指向 HTTP MCP）
 
 ## 安装
 
@@ -31,26 +31,28 @@ npm run dev
 | 项 | 说明 |
 |----|------|
 | 进程位置 | 远端（本机 Docker / 家用机 / 公网托管） |
-| Cursor 配置 | 仅 `url`，如 `https://admin.assists.cn/mcp` |
+| 客户端配置 | 仅 `url`，如 `https://admin.assists.cn/mcp`（各端写法见官网 `/mcp/setup`） |
 | 鉴权 | 标准 OAuth 2.1；无 Bearer → `401` + Protected Resource Metadata |
-| 凭证 | Cursor 保存 access/refresh；MCP 仅按 session 内存缓存当前 Bearer |
+| 凭证 | 客户端各自保存 access/refresh；MCP 仅按 session 内存缓存当前 Bearer |
 
 远端 MCP **没有用户桌面、也没有用户项目目录**：`npx` / `npm run dev` 等必须由 Agent 在**用户电脑**上执行。
 
-### 登录流程（Cursor Connect）
+### 登录流程（以 Cursor Connect 为例，各客户端等价）
 
-1. Cursor MCP 面板 Connect → 未授权时收到 `401`，自动发现 AS 并打开系统浏览器  
+1. 在 MCP 客户端发起授权（Cursor MCP 面板 Connect 等）→ 未授权时收到 `401`，自动发现 AS 并打开系统浏览器  
 2. 用户在 Admin 同意页登录并批准  
-3. Cursor 换 token 后带 Bearer 访问 `/mcp`  
+3. 客户端换 token 后带 Bearer 访问 `/mcp`  
 4. **新 Agent 对话无需再调登录工具**  
 5. `scan_devices` → `connect_device` → `get_page_summary` / `find_nodes` 等  
+
+> Claude Code / Codex / OpenCode 等端授权同理（命令与入口略不同，见官网各 `/mcp/setup` 页）。  
 
 ### 连接相关工具
 
 | 工具 | 说明 |
 |------|------|
 | `auth_status` | 当前 Bearer / 订阅状态（只读） |
-| `auth_logout` | 清除本 session 内存缓存；完整撤销请在 Cursor 断开 OAuth |
+| `auth_logout` | 清除本 session 内存缓存；完整撤销请在客户端（如 Cursor）的 MCP/OAuth 管理中断开 |
 | `scan_devices` | 列出 assists-server 上的设备 |
 | `connect_device` | 按 `deviceId` / `deviceName` / `index` 激活设备 |
 | `get_connection_status` | 查看当前激活设备与在线状态 |
@@ -64,7 +66,7 @@ npm run dev
 |------|------|--------|
 | `ASSISTS_SERVER_URL` | assists-server API 根地址 | `http://127.0.0.1:3001` |
 | `ASSISTS_OAUTH_ISSUER_URL` | OAuth issuer（写入 PRM） | 同 `ASSISTS_SERVER_URL` |
-| `ASSISTS_MCP_RESOURCE_URL` | MCP resource（须与 Cursor `url` 一致） | `http://127.0.0.1:3100/mcp` |
+| `ASSISTS_MCP_RESOURCE_URL` | MCP resource（须与客户端 `url` 一致） | `http://127.0.0.1:3100/mcp` |
 | `ASSISTS_MCP_HTTP_PORT` | HTTP 监听端口 | `3100` |
 | `ASSISTS_MCP_DOCS_ROOT` | 嵌入的 **assistsx-js-docs** 根目录 | `<cwd>/embedded-docs` |
 | `ASSISTS_MCP_ASSISTS_DOCS_ROOT` | 嵌入的 **assists-docs** 根目录 | `<cwd>/embedded-assists-docs` |
@@ -79,7 +81,7 @@ npm run dev
 
 `create_assistsx_vue` **不写盘**：只返回应在**用户电脑** Agent shell 中执行的命令说明。
 
-## Cursor MCP 配置示例
+## MCP 客户端配置示例（以 Cursor 为例）
 
 ```bash
 ASSISTS_MCP_HTTP_PORT=3100
@@ -104,6 +106,8 @@ npm start
 
 公网示例：`"url": "https://admin.assists.cn/mcp"`（仅 `url`，无需 headers / resume）。
 
+> 其它客户端写法不同：Claude Code 用 `claude mcp add --transport http assists <url>`；Codex 用 `codex mcp add assists --url <url>` + `codex mcp login`；OpenCode 在 `opencode.json` 用 `remote` 类型 + `opencode mcp auth`。详见官网 `/mcp/setup`。
+
 ### Docker
 
 ```bash
@@ -123,7 +127,7 @@ docker run -d --name assists-mcp --restart unless-stopped \
 
 ## 推荐调用顺序（省 token）
 
-1. **Cursor Connect（OAuth）→ `scan_devices` / `connect_device`** — 首次或换机时先连上手机  
+1. **MCP OAuth 授权（Cursor Connect 等）→ `scan_devices` / `connect_device`** — 首次或换机时先连上手机  
 2. **`get_page_summary`** — 先看包名、尺寸、样例文案/viewId/可点击节点  
 3. **`find_nodes`** — 按 text / viewId / className / des 精确查  
 4. **`get_subtree`** — 按 `path` 或 `viewId` 下钻  
@@ -161,8 +165,8 @@ docker run -d --name assists-mcp --restart unless-stopped \
 
 | 旧 | 新 |
 |----|-----|
-| 设备码 `auth_login` / `/mcp-authorize` | Cursor Connect + OAuth 2.1 |
-| `resumeToken` / Cookie / `X-Assists-Mcp-Resume` | 已移除；由 Cursor 存 token |
+| 设备码 `auth_login` / `/mcp-authorize` | MCP OAuth 2.1（各客户端 Connect / mcp login 等） |
+| `resumeToken` / Cookie / `X-Assists-Mcp-Resume` | 已移除；由客户端自存 token |
 | stdio / `ASSISTS_MCP_TRANSPORT` | 已移除；仅 Streamable HTTP |
 | `assistsx-docs://` / `search_assistsx_docs` | `assistsx-js-docs://` / `search_assistsx_js_docs` |
 

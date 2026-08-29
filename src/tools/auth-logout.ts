@@ -13,7 +13,7 @@ export function registerAuthLogout(server: McpServer): void {
       title: 'Assists cloud logout',
       description:
         'Clear the Bearer token cached for this MCP session. ' +
-        'To fully revoke access, disconnect / clear OAuth for this MCP server in the client (e.g. Cursor).',
+        'To fully revoke access, disconnect / clear OAuth for this MCP server in the client (e.g. Cursor / Claude Code / Codex / OpenCode).',
       inputSchema: {},
     },
     async () => {
@@ -24,7 +24,7 @@ export function registerAuthLogout(server: McpServer): void {
           mode: 'oauth',
           cleared: true,
           message:
-            'Session credentials cleared. Re-authorize via Cursor MCP Connect if needed.',
+            'Session credentials cleared. Re-authorize via your MCP client (e.g. Cursor Connect / claude mcp auth / codex mcp login / opencode mcp auth) if needed.',
         })
       } catch (err) {
         return errResult(err)

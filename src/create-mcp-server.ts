@@ -19,6 +19,8 @@ import { registerConnectDevice } from './tools/connect-device.js'
 import { registerGetConnectionStatus } from './tools/get-connection-status.js'
 import { registerDisconnectDevice } from './tools/disconnect-device.js'
 import { registerExecuteJs } from './tools/execute-js.js'
+import { registerOcrScreenTexts } from './tools/ocr-screen.js'
+import { registerFindTextPosition } from './tools/find-text-position.js'
 import { registerGetPluginLogs } from './tools/get-plugin-logs.js'
 import { registerGetJsRunLogs } from './tools/get-mcp-js-run-logs.js'
 import { registerInstallLanPlugin } from './tools/install-lan-plugin.js'
@@ -86,6 +88,8 @@ function createAssistsMcpServer(store: AuthStore): McpServer {
   registerGetScreenScreenshot(server)
   registerGetNodeScreenshot(server)
   registerExecuteJs(server)
+  registerOcrScreenTexts(server)
+  registerFindTextPosition(server)
   registerGetPluginLogs(server)
   registerGetJsRunLogs(server)
   registerInstallLanPlugin(server)
