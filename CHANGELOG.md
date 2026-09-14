@@ -3,7 +3,7 @@
 面向接入 Assists MCP 的开发者与运营：记录 MCP Server 的能力与排障体验变化。
 用户可见的生态级汇总另见 `assistsx-platform`「待发布」。
 
-## 待发布
+## 0.8.3（2026-09-14）· 已发布
 
 - **修复**：`ocr_screen_texts` / `find_text_position` 工具始终返回空结果（`{"ok":true}` 无文字数据）——JS 代码使用 IIFE `(async function(){...})()` 模式，设备端 Runner 以 `new AsyncFunction(code)` 执行时外层无 `return`，IIFE 返回值被丢弃；改为直接函数体 `return`（与 `execute_js` 约定一致）
 - **修复**：OCR 工具 handler 解包逻辑——`result?.result ?? result` 在 `result.result` 为 null 时退回整个传输信封；改为校验业务字段（`payload.supported === false`、`payload.error`、`payload == null`）走 `errResult`
