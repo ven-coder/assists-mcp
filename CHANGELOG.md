@@ -3,7 +3,7 @@
 面向接入 Assists MCP 的开发者与运营：记录 MCP Server 的能力与排障体验变化。
 用户可见的生态级汇总另见 `assistsx-platform`「待发布」。
 
-## 待发布
+## 0.8.4（2026-09-17）· 已发布
 
 - **移除**：删除 `auth_logout`、`scan_devices`、`connect_device`、`disconnect_device` 4 个 MCP 工具，简化工具列表与 Agent 上下文
 - **优化**：清理相关工具引用与文档提示，设备激活由手机端或管理后台统一管理
