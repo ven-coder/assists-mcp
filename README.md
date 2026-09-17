@@ -43,20 +43,16 @@ npm run dev
 2. 用户在 Admin 同意页登录并批准  
 3. 客户端换 token 后带 Bearer 访问 `/mcp`  
 4. **新 Agent 对话无需再调登录工具**  
-5. `scan_devices` → `connect_device` → `get_page_summary` / `find_nodes` 等  
+5. 直接使用 `get_page_summary` / `find_nodes` 等  
 
 > Claude Code / Codex / OpenCode 等端授权同理（命令与入口略不同，见官网各 `/mcp/setup` 页）。  
 
-### 连接相关工具
+### 连接与状态工具
 
 | 工具 | 说明 |
 |------|------|
 | `auth_status` | 当前 Bearer / 订阅状态（只读） |
-| `auth_logout` | 清除本 session 内存缓存；完整撤销请在客户端（如 Cursor）的 MCP/OAuth 管理中断开 |
-| `scan_devices` | 列出 assists-server 上的设备 |
-| `connect_device` | 按 `deviceId` / `deviceName` / `index` 激活设备 |
 | `get_connection_status` | 查看当前激活设备与在线状态 |
-| `disconnect_device` | 说明如何切换激活设备（服务端无 clear-active API） |
 
 ## 环境变量
 
@@ -127,7 +123,7 @@ docker run -d --name assists-mcp --restart unless-stopped \
 
 ## 推荐调用顺序（省 token）
 
-1. **MCP OAuth 授权（Cursor Connect 等）→ `scan_devices` / `connect_device`** — 首次或换机时先连上手机  
+1. **MCP OAuth 授权（Cursor Connect 等）** — 完成客户端授权  
 2. **`get_page_summary`** — 先看包名、尺寸、样例文案/viewId/可点击节点  
 3. **`find_nodes`** — 按 text / viewId / className / des 精确查  
 4. **`get_subtree`** — 按 `path` 或 `viewId` 下钻  

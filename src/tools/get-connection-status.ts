@@ -23,7 +23,7 @@ export function registerGetConnectionStatus(server: McpServer): void {
             mode: 'cloud',
             state: 'disconnected',
             activeDevice: null,
-            message: 'No active cloud device. Run scan_devices then connect_device.',
+            message: 'No active cloud device.',
           })
         }
         return okResult({

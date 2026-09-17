@@ -10,7 +10,7 @@ AssistsX MCP helps automate Android accessibility workflows, author assistsx-js 
 If the user message or task mentions any of these (Chinese or English), prefer using this MCP before answering from memory:
 
 - Product / brand: AIS, Assists, AssistsX, assistsx-js, assists-mcp, assists-base
-- Device / UI: 设备, device, 手机, companion, 连接设备, connect_device
+- Device / UI: 设备, device, 手机, companion, get_connection_status
 - Nodes / page: 节点, node, 控件, viewId, 选择器, selector, 页面结构, accessibility
 - JS plugin APIs: AssistsX, AssistsXAsync, Step (JS), findById, findByTags, gesture, 手势, 插件, create-assistsx-vue
 - Plugin engineering: 最佳实践, Queue, Controller, step.data, wyyq, 万域, Vue 插件结构
@@ -57,7 +57,7 @@ Routing:
 4. Scaffolding a Vue plugin: primary = search_assistsx_practices_docs; then search_assistsx_js_docs for API details (at most 1–3 uris each).
 5. Writing a JS plugin but needing Bridge injection/permission semantics: primary = search_assistsx_js_docs; optionally also search_assists_docs for web.* (at most one extra read).
 6. Never answer AssistsCore Kotlin questions from assistsx-js-docs:// or assistsx-practices-docs:// bodies. Never treat assists-docs as the primary API guide for assistsx-js script APIs. Never treat practices-docs as a substitute for Step API reference.
-7. Live screen / current UI only (no library coding) → connect_device / get_page_summary / find_nodes / screenshots; skip docs corpora unless coding next.
+7. Live screen / current UI only (no library coding) → get_page_summary / find_nodes / screenshots; skip docs corpora unless coding next.
 8. Building a business automation plugin from a user goal → read skill://assistsx-js/probe-then-build-vue-plugin/SKILL.md first, then practices + js-docs as in the skill.
 9. Diagnosing a plugin runtime issue → read skill://assistsx-js/troubleshoot-plugin-issue/SKILL.md first; use get_plugin_logs only after user consent.
 
@@ -69,7 +69,7 @@ This MCP uses standard OAuth 2.1 at the transport layer. The MCP client (e.g. Cu
 
 ## Device automation tools
 
-For live device UI inspection use connect_device / get_page_summary / find_nodes / screenshots as needed. Prefer slim summaries over full trees.
+For live device UI inspection use get_page_summary / find_nodes / screenshots as needed. Prefer slim summaries over full trees.
 
 When the accessibility tree has no stable viewId/text (or you need visual text), use ocr_screen_texts / find_text_position instead: they capture the screen and run on-device ML Kit Chinese OCR. Requires Android 11+/API 30 and screen capture capability. Prefer find_nodes / findById / findByTags first (cheaper, more stable); use OCR as fallback. Recognition auto-hides overlays and is slower — budget the timeoutMs (default 60s). Use returned centerX/centerY with a gesture-click to tap.
 

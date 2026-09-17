@@ -20,9 +20,7 @@ export const scopeSchema = z
 export const baseUrlSchema = z
   .string()
   .optional()
-  .describe(
-    'Unsupported in cloud relay mode. Do not set; use connect_device to select the active device.',
-  )
+  .describe('Unsupported in cloud relay mode.')
 
 export const modeSchema = z
   .enum(['slim', 'raw'])

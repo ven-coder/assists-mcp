@@ -14,10 +14,7 @@ import { registerSavePageNodes } from './tools/save-page-nodes.js'
 import { registerGetScreenScreenshot } from './tools/get-screen-screenshot.js'
 import { registerGetNodeScreenshot } from './tools/get-node-screenshot.js'
 import { registerCreateAssistsxVue } from './tools/create-assistsx-vue.js'
-import { registerScanDevices } from './tools/scan-devices.js'
-import { registerConnectDevice } from './tools/connect-device.js'
 import { registerGetConnectionStatus } from './tools/get-connection-status.js'
-import { registerDisconnectDevice } from './tools/disconnect-device.js'
 import { registerExecuteJs } from './tools/execute-js.js'
 import { registerOcrScreenTexts } from './tools/ocr-screen.js'
 import { registerFindTextPosition } from './tools/find-text-position.js'
@@ -27,7 +24,6 @@ import { registerInstallLanPlugin } from './tools/install-lan-plugin.js'
 import { registerListPlugins } from './tools/list-plugins.js'
 import { registerRunPlugin } from './tools/run-plugin.js'
 import { registerAuthStatus } from './tools/auth-status.js'
-import { registerAuthLogout } from './tools/auth-logout.js'
 import { registerSearchAssistsxJsDocs } from './tools/search-assistsx-js-docs.js'
 import { registerSearchAssistsDocs } from './tools/search-assists-docs.js'
 import { registerSearchAssistsxPracticesDocs } from './tools/search-assistsx-practices-docs.js'
@@ -73,12 +69,8 @@ function createAssistsMcpServer(store: AuthStore): McpServer {
   instrumentToolCallLogging(server, store)
 
   registerAuthStatus(server)
-  registerAuthLogout(server)
 
-  registerScanDevices(server)
-  registerConnectDevice(server)
   registerGetConnectionStatus(server)
-  registerDisconnectDevice(server)
 
   registerGetPageSummary(server)
   registerFindNodes(server)
