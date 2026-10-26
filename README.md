@@ -107,7 +107,7 @@ npm start
 ### Docker
 
 ```bash
-./build-push-aliyun.sh 0.8.0
+./build-push-aliyun.sh 0.8.5
 
 docker run -d --name assists-mcp --restart unless-stopped \
   --add-host=host.docker.internal:host-gateway \
@@ -116,7 +116,7 @@ docker run -d --name assists-mcp --restart unless-stopped \
   -e ASSISTS_SERVER_URL=http://host.docker.internal:3001 \
   -e ASSISTS_OAUTH_ISSUER_URL=https://admin.assists.cn \
   -e ASSISTS_MCP_RESOURCE_URL=https://admin.assists.cn/mcp \
-  crpi-yqabni7g6epq6jtl.cn-guangzhou.personal.cr.aliyuncs.com/assists/assists-mcp:0.8.0
+  crpi-yqabni7g6epq6jtl.cn-guangzhou.personal.cr.aliyuncs.com/assists/assists-mcp:0.8.5
 ```
 
 对外经 nginx 反代后：`https://admin.assists.cn/mcp`。
