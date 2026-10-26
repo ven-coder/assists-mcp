@@ -3,7 +3,7 @@
 面向接入 Assists MCP 的开发者与运营：记录 MCP Server 的能力与排障体验变化。
 用户可见的生态级汇总另见 `assistsx-platform`「待发布」。
 
-## 0.8.5（2026-10-26）· 待发布
+## 0.8.5（2026-10-26）· 已发布
 
 - **新增**：`get_running_plugin` / `stop_plugin` 工具；`run_plugin` 返回启动状态，并在新插件启动前请求手机端切换 AssistsX 到前台插件列表
 
