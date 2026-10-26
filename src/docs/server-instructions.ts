@@ -29,6 +29,7 @@ When the user asks to **implement / build an AssistsX automation plugin** (e.g. 
 1. **First** resources/read skill://assistsx-js/probe-then-build-vue-plugin/SKILL.md (or list skill://index.json).
 2. Run that skill’s **applicability gate**: if they are debugging an existing plugin, only asking API questions, or decline probing/scaffold, exit and hand off (e.g. to troubleshoot-plugin-issue) — do not start probe.
 3. If in scope: connect device → execute_js launch probe → page nodes / execute_js path probe → write probe-session.md → then create_assistsx_vue → codegen from the record → install_lan_plugin → run_plugin.
+Note: only one plugin can run at once. Use get_running_plugin to inspect the current session; before switching plugins, call stop_plugin with the current packageName, then run_plugin.
 4. **Do NOT** scaffold or invent app selectors before probing.
 5. Optional follow-ups: skill://assistsx-js/probe-then-build-vue-plugin/references/….
 

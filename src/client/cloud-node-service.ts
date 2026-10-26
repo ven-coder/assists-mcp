@@ -13,6 +13,7 @@ import type {
   ExecuteJsResponse,
   FetchJsRunLogsRequest,
   FetchPluginLogsRequest,
+  RunningPluginResponse,
   InstallLanPluginRequest,
   InstallLanPluginResponse,
   JsRunLogsResponse,
@@ -21,6 +22,8 @@ import type {
   PluginLogsResponse,
   RunPluginRequest,
   RunPluginResponse,
+  StopPluginRequest,
+  StopPluginResponse,
 } from './node-service.js'
 
 /** 采集失败重试次数（含首次） */
@@ -211,6 +214,18 @@ export async function cloudRunPlugin(
   return relayRpc<RunPluginResponse>('plugin_run', {
     packageName: request.packageName,
     url: request.url,
+  })
+}
+
+export async function cloudGetRunningPlugin(): Promise<RunningPluginResponse> {
+  return relayRpc<RunningPluginResponse>('plugin_running')
+}
+
+export async function cloudStopPlugin(
+  request: StopPluginRequest,
+): Promise<StopPluginResponse> {
+  return relayRpc<StopPluginResponse>('plugin_stop', {
+    packageName: request.packageName,
   })
 }
 

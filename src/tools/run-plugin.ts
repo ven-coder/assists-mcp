@@ -37,6 +37,10 @@ export function registerRunPlugin(server: McpServer): void {
       description:
         'Start an installed AssistsX plugin on the connected phone (same as tapping Run ' +
         'in the plugin list). For LAN plugins the phone WebView loads the saved URL. ' +
+        'Only one plugin can run at a time: repeating the current plugin returns its state; ' +
+        'a different running plugin blocks this start and is included in the response. ' +
+        'Use get_running_plugin to inspect it and stop_plugin with its packageName before switching. ' +
+        'For a new plugin start, AssistsX is brought to the foreground and the installed-plugin page is selected first. ' +
         'MUST before calling: (1) In the plugin project directory on the USER computer, ' +
         'run and keep `npm run dev` via the Agent local shell (NOT on the remote MCP server) ' +
         'so the LAN URL is reachable; otherwise the plugin UI will fail to load after start. ' +

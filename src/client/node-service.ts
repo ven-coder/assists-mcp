@@ -10,9 +10,11 @@ import {
   cloudExecuteJs,
   cloudFetchJsRunLogs,
   cloudFetchPluginLogs,
+  cloudGetRunningPlugin,
   cloudInstallLanPlugin,
   cloudListPlugins,
   cloudRunPlugin,
+  cloudStopPlugin,
 } from './cloud-node-service.js'
 
 export type NodeLookupScope = 'active_window' | 'all_windows'
@@ -189,8 +191,29 @@ export type RunPluginRequest = {
 export type RunPluginResponse = {
   ok: boolean
   started?: boolean
+  foregrounded?: boolean
+  status?: string
   mode?: string
   plugin?: InstalledPluginSummary
+  currentPlugin?: InstalledPluginSummary
+  requestedPlugin?: InstalledPluginSummary
+  message?: string
+}
+
+export type RunningPluginResponse = {
+  ok: boolean
+  running: boolean
+  status: string
+  plugin: (InstalledPluginSummary & { sessionId?: string; mode?: string; status?: string }) | null
+}
+
+export type StopPluginRequest = { packageName: string }
+
+export type StopPluginResponse = {
+  ok: boolean
+  stopped: boolean
+  status: string
+  plugin?: InstalledPluginSummary | null
   message?: string
 }
 
@@ -211,6 +234,18 @@ export async function runPlugin(
   request: RunPluginRequest,
 ): Promise<RunPluginResponse> {
   return cloudRunPlugin(request)
+}
+
+/** 经云端中继查询当前运行插件 */
+export async function getRunningPlugin(): Promise<RunningPluginResponse> {
+  return cloudGetRunningPlugin()
+}
+
+/** 经云端中继停止当前插件（需匹配 packageName） */
+export async function stopPlugin(
+  request: StopPluginRequest,
+): Promise<StopPluginResponse> {
+  return cloudStopPlugin(request)
 }
 
 /**

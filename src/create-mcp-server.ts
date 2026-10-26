@@ -23,6 +23,8 @@ import { registerGetJsRunLogs } from './tools/get-mcp-js-run-logs.js'
 import { registerInstallLanPlugin } from './tools/install-lan-plugin.js'
 import { registerListPlugins } from './tools/list-plugins.js'
 import { registerRunPlugin } from './tools/run-plugin.js'
+import { registerGetRunningPlugin } from './tools/get-running-plugin.js'
+import { registerStopPlugin } from './tools/stop-plugin.js'
 import { registerAuthStatus } from './tools/auth-status.js'
 import { registerSearchAssistsxJsDocs } from './tools/search-assistsx-js-docs.js'
 import { registerSearchAssistsDocs } from './tools/search-assists-docs.js'
@@ -87,6 +89,8 @@ function createAssistsMcpServer(store: AuthStore): McpServer {
   registerInstallLanPlugin(server)
   registerListPlugins(server)
   registerRunPlugin(server)
+  registerGetRunningPlugin(server)
+  registerStopPlugin(server)
   registerCreateAssistsxVue(server)
 
   // 嵌入文档语料（目录缺失时跳过；访问需登录+订阅）

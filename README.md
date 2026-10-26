@@ -136,6 +136,7 @@ docker run -d --name assists-mcp --restart unless-stopped \
 
 1. **`create_assistsx_vue`**（如需脚手架）→ 在用户电脑执行 `npx`，项目目录保持 **`npm run dev`**  
 2. **`install_lan_plugin`** → **`list_plugins`**（可选）→ **`run_plugin`** → **`get_plugin_logs`**  
+   同一时间只运行一个插件；新插件启动前 MCP 会将 AssistsX 切到前台和已安装插件页。切换前用 **`get_running_plugin`** 查看当前插件，再用 **`stop_plugin`** 并传入其 `packageName` 退出。重复启动当前插件会返回现有状态。
 
 ## 文档 Resources（两套语料）
 
@@ -179,7 +180,7 @@ npm run dev
 
 ## 工具一览（节点）
 
-常用：`get_page_summary`、`find_nodes`、`get_subtree`、`get_current_page_nodes`、`get_node_screenshot`、`get_screen_screenshot`、`save_page_nodes`、`execute_js`、`get_plugin_logs`、`get_mcp_js_run_logs`、`install_lan_plugin`、`list_plugins`、`run_plugin`、`create_assistsx_vue`、`search_assistsx_js_docs`、`search_assists_docs`、`search_assistsx_practices_docs`。
+常用：`get_page_summary`、`find_nodes`、`get_subtree`、`get_current_page_nodes`、`get_node_screenshot`、`get_screen_screenshot`、`save_page_nodes`、`execute_js`、`get_plugin_logs`、`get_mcp_js_run_logs`、`install_lan_plugin`、`list_plugins`、`get_running_plugin`、`run_plugin`、`stop_plugin`、`create_assistsx_vue`、`search_assistsx_js_docs`、`search_assists_docs`、`search_assistsx_practices_docs`。
 
 ## License
 
