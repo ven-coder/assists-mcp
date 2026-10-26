@@ -238,9 +238,12 @@ export async function serverFetchJson<T>(
   }
 
   if (!response.ok || !parsed?.success) {
+    const summary = parsed?.message?.trim()
+    const detail = parsed?.error?.trim()
     const message =
-      parsed?.message ||
-      parsed?.error ||
+      (summary && detail && summary !== detail
+        ? `${summary}: ${detail}`
+        : summary || detail) ||
       bodyText ||
       response.statusText ||
       `HTTP ${response.status}`
