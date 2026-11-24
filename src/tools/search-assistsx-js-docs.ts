@@ -1,3 +1,4 @@
+import { isLocalMode } from '../config.js'
 /**
  * MCP tool: search_assistsx_js_docs — 轻量检索嵌入的 assistsx-js-docs 语料
  */
@@ -59,7 +60,7 @@ export function registerSearchAssistsxJsDocs(server: McpServer): void {
         'create-assistsx-vue; assistsx_plugin_config.json; Vue/Vite plugin projects. ' +
         'API triggers: AssistsX, AssistsXAsync, JS Step.run/next/repeat, findById, findByTags, float.open. ' +
         'Do NOT use for AssistsCore / assists-base / AssistsWindowManager Kotlin — call search_assists_docs instead. ' +
-        'Requires MCP OAuth (e.g. in Cursor / Claude Code / Codex / OpenCode) and an active subscription. ' +
+        (isLocalMode() ? 'Available offline without OAuth. ' : 'Requires MCP OAuth (e.g. in Cursor / Claude Code / Codex / OpenCode) and an active subscription. ') +
         'Workflow: (1) search with a short query (optional tag/api); ' +
         '(2) resources/read only 1–3 hit uris (scheme assistsx-js-docs://); (3) then write code. ' +
         'Returns metadata only — NOT full markdown. Skip unrelated tasks. Do NOT dump the entire docs list.',

@@ -1,12 +1,12 @@
 # assists-mcp
 
-AssistsX Companion 的 MCP Server：经 **assists-server 云端中继**连接手机端 `assistsx_platform`，为 Cursor / Claude Code / Codex / OpenCode 等 MCP 客户端的 Agent 编写 `assistsx-js` 自动化提供页面节点信息与截图。
+AssistsX Companion 的 MCP Server：支持通过云端中继，或在电脑本地通过 ADB / 局域网连接 `assistsx_platform`，为 Agent 提供节点、截图和自动化能力。
 
-仅支持 **Streamable HTTP**（远端托管）。鉴权为 **MCP 规范 OAuth 2.1**：各客户端经浏览器授权后自行保存 Bearer，请求带 `Authorization: Bearer …`。凡支持 Streamable HTTP + OAuth 2.1 的 MCP 客户端均可接入，多端可同时授权同一账号（再次授权不顶替旧客户端）。
+线上使用 **Streamable HTTP + OAuth 2.1**；本地使用 **stdio** 和经用户确认的设备配对，不需要云账号。
 
 默认以 **slim / 查询 / 摘要** 降低回灌上下文的 token；完整树可落盘后再按需读取。
 
-## 前置条件
+## 线上前置条件
 
 1. 手机安装并打开 **AssistsX**，开启无障碍服务  
 2. 手机登录账号，设置中打开 **MCP → 云端 MCP 连接**（并保持「当前 MCP 设备」开启）  
@@ -26,7 +26,30 @@ npm run build
 npm run dev
 ```
 
-## 传输与 OAuth（仅 HTTP）
+## 本地 stdio 与配对
+
+手机安装支持本地 MCP 的 AssistsX 平台版，开启无障碍与「MCP → 本地 MCP」。电脑需要 Node.js 18+；ADB 模式还需要 Android SDK Platform Tools 和已授权的 USB 或无线调试。
+
+在源码目录构建后可使用 `node dist/index.js pair --device-transport adb` 或 `node dist/index.js pair --device-transport lan`。手机扫描终端二维码，或在手机选择手动配对并输入终端中的配对信息，确认电脑后完成配对。使用本地 MCP 的 Agent 也可以调用 `pair_device` 打开电脑的本地配对页面，并调用同一工具的 `status` 查询结果。局域网模式要求两端网络互通；网络隔离时可使用 ADB。
+
+从支持 `auto` 的版本起，可以在客户端配置中使用以下格式：
+
+```json
+{
+  "mcpServers": {
+    "assists": {
+      "command": "npx",
+      "args": ["-y", "assists-mcp", "--mode", "local", "--device-transport", "auto"]
+    }
+  }
+}
+```
+
+配对凭据保存在电脑用户目录下的 `~/.config/assists-mcp/devices`；手机上可以撤销单台或全部电脑授权。同一传输方式存在多个已配对设备时，配置环境变量 `ASSISTS_MCP_DEVICE_ID` 为配对时显示的设备 ID 前缀；多台 ADB 设备时可指定 `ASSISTS_MCP_ADB_SERIAL`。手机局域网地址变化后，可使用 `ASSISTS_MCP_DEVICE_HOST` 指定新地址。密钥和配对数据不应分享给其他人。
+
+`auto` 优先尝试已授权设备的 ADB，再尝试相同设备的已配对局域网连接。首次配对默认优先使用 ADB；若希望断开 ADB 后仍能自动连接，请通过 `pair_device` 的 `transport: "lan"` 再配对同一台手机。连接建立后不会自动重试可能已执行的操作；断线后的下一次调用会重新选择连接。也可以将 `auto` 换成 `adb` 或 `lan` 固定连接方式。
+
+## 线上传输与 OAuth
 
 | 项 | 说明 |
 |----|------|
@@ -73,7 +96,9 @@ npm run dev
 | `ASSISTSX_PRACTICES_DOCS_PATH` | `docs:sync` 时 assistsx-practices-docs 源仓路径 | `<repo>/../../assistsx-practices-docs` |
 | `ASSISTSX_SKILLS_PATH` | `skills:sync` / `docs:sync` 时 assistsx-skills 源仓路径 | `<repo>/../../assistsx-skills` |
 
-节点/截图/JS/日志一律经 `POST /api/mcp/relay` 转发至已激活的在线设备。
+本地模式的四套嵌入资源默认位于安装包目录，环境变量仍可显式覆盖。
+
+线上模式的节点/截图/JS/日志经 `POST /api/mcp/relay` 转发至已激活的在线设备；本地模式使用已配对设备的加密 RPC。
 
 `create_assistsx_vue` **不写盘**：只返回应在**用户电脑** Agent shell 中执行的命令说明。
 
@@ -156,7 +181,7 @@ docker run -d --name assists-mcp --restart unless-stopped \
 
 实现「自动化插件 / 发朋友圈」类需求时，先 `resources/read` 建插件 SKILL，再探机与脚手架。排查「插件报错 / Step 失败」时，先读排查 SKILL（询问日志权限 → `get_plugin_logs` → 节点 / `execute_js`）。源仓：`assistsx-skills`；同步：`npm run skills:sync`（亦含于 `docs:sync`）。
 
-文档 list / read / 检索与真机中继相同，需 MCP OAuth 且订阅有效。
+线上模式的文档 list / read / 检索需 MCP OAuth 且订阅有效；本地模式读取安装包内的离线语料。
 
 ### 迁移说明（破坏性）
 
@@ -164,7 +189,7 @@ docker run -d --name assists-mcp --restart unless-stopped \
 |----|-----|
 | 设备码 `auth_login` / `/mcp-authorize` | MCP OAuth 2.1（各客户端 Connect / mcp login 等） |
 | `resumeToken` / Cookie / `X-Assists-Mcp-Resume` | 已移除；由客户端自存 token |
-| stdio / `ASSISTS_MCP_TRANSPORT` | 已移除；仅 Streamable HTTP |
+| 旧版 `ASSISTS_MCP_TRANSPORT` | 改用 `--mode local --device-transport auto|adb|lan` 启用本地 stdio；默认仍为线上 HTTP |
 | `assistsx-docs://` / `search_assistsx_docs` | `assistsx-js-docs://` / `search_assistsx_js_docs` |
 
 ### 本地同步文档

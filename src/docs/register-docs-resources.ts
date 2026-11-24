@@ -1,3 +1,4 @@
+import { isLocalMode } from '../config.js'
 /**
  * 注册 assistsx-js-docs 文档 MCP Resources（需登录 + 有效订阅）
  */
@@ -46,7 +47,7 @@ export function registerDocsResources(
         '(assistsx-js-docs://{sdkVersion}/{id}). ' +
         'Use when the project depends on assistsx-js / create-assistsx-vue. ' +
         'Do NOT use for pure Kotlin AssistsCore apps — use assists-docs / search_assists_docs instead. ' +
-        'Requires MCP OAuth (e.g. in Cursor / Claude Code / Codex / OpenCode) and an active subscription. ' +
+        (isLocalMode() ? 'Available offline without OAuth. ' : 'Requires MCP OAuth (e.g. in Cursor / Claude Code / Codex / OpenCode) and an active subscription. ') +
         'Workflow: search_assistsx_js_docs, then resources/read only 1–3 uris. ' +
         'Do not read the entire corpus.',
       mimeType: 'text/markdown',

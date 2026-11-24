@@ -1,3 +1,4 @@
+import { isLocalMode } from '../config.js'
 /**
  * 注册 assists-docs（Assists Android）MCP Resources（需登录 + 有效订阅）
  */
@@ -47,7 +48,7 @@ export function registerAssistsDocsResources(
         'Use when the project depends on assists-base / AssistsCore. ' +
         'Do NOT use as the primary docs for writing assistsx-js plugin scripts — ' +
         'use assistsx-js-docs / search_assistsx_js_docs instead. ' +
-        'Requires MCP OAuth (e.g. in Cursor / Claude Code / Codex / OpenCode) and an active subscription. ' +
+        (isLocalMode() ? 'Available offline without OAuth. ' : 'Requires MCP OAuth (e.g. in Cursor / Claude Code / Codex / OpenCode) and an active subscription. ') +
         'Workflow: search_assists_docs, then resources/read only 1–3 uris. ' +
         'Do not read the entire corpus.',
       mimeType: 'text/markdown',

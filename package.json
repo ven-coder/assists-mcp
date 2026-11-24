@@ -1,6 +1,6 @@
 {
   "name": "assists-mcp",
-  "version": "0.8.5",
+  "version": "0.8.7",
   "description": "MCP server for AssistsX — cloud relay to companion devices and accessibility node JSON",
   "type": "module",
   "license": "MIT",
@@ -12,16 +12,27 @@
   },
   "main": "./dist/index.js",
   "files": [
-    "dist"
+    "dist",
+    "embedded-docs",
+    "embedded-assists-docs",
+    "embedded-assistsx-practices-docs",
+    "embedded-skills"
   ],
   "scripts": {
     "build": "tsc",
+    "prepack": "npm run build && npm run docs:verify",
     "start": "node dist/index.js",
     "dev": "tsx src/index.ts",
     "docs:sync": "bash scripts/sync-docs.sh",
     "skills:sync": "bash scripts/sync-assistsx-skills.sh",
     "docs:verify": "tsx scripts/verify-docs-resources.mts",
-    "test:session-isolation": "tsx scripts/test-session-isolation.mts"
+    "test:session-isolation": "tsx scripts/test-session-isolation.mts",
+    "test:local-stdio": "npm run build && tsx scripts/test-local-stdio.mts",
+    "test:adb-device": "tsx scripts/test-adb-device.mts",
+    "test:local-rpc": "tsx scripts/test-local-rpc.mts",
+    "test:local-pair": "npm run build && tsx scripts/test-local-pair.mts",
+    "test:pair-tool": "npm run build && tsx scripts/test-pair-tool.mts",
+    "test:auto-mode": "npm run build && tsx scripts/test-auto-mode.mts"
   },
   "keywords": [
     "mcp",
@@ -34,11 +45,16 @@
     "@modelcontextprotocol/sdk": "^1.29.0",
     "dotenv": "^17.4.2",
     "pngjs": "^7.0.0",
+    "qrcode": "^1.5.4",
+    "qrcode-terminal": "^0.12.0",
+    "selfsigned": "^2.4.1",
     "zod": "^3.25.0"
   },
   "devDependencies": {
     "@types/node": "^22.15.0",
     "@types/pngjs": "^6.0.5",
+    "@types/qrcode": "^1.5.6",
+    "@types/qrcode-terminal": "^0.12.2",
     "tsx": "^4.19.0",
     "typescript": "^5.8.0"
   }

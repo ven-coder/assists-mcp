@@ -8,5 +8,5 @@ import dotenv from 'dotenv'
 
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
-dotenv.config({ path: path.join(packageRoot, '.env') })
-dotenv.config({ path: path.join(packageRoot, '.env.local'), override: false })
+dotenv.config({ path: path.join(packageRoot, '.env'), quiet: true })
+dotenv.config({ path: path.join(packageRoot, '.env.local'), override: false, quiet: true })

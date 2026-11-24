@@ -5,6 +5,8 @@
 import { ensureAuthAndSubscription } from '../auth/ensure-auth.js'
 import { serverFetchJson } from '../auth/server-client.js'
 import { getTraceId } from '../utils/trace.js'
+import { isLocalMode } from '../config.js'
+import { localRpc } from '../client/local-rpc.js'
 
 export type RelayRequest = {
   action: string
@@ -15,6 +17,9 @@ export async function relayRpc<T = unknown>(
   action: string,
   payload?: unknown,
 ): Promise<T> {
+  if (isLocalMode()) {
+    return localRpc<T>(action, payload)
+  }
   await ensureAuthAndSubscription()
   return serverFetchJson<T>('/api/mcp/relay', {
     method: 'POST',

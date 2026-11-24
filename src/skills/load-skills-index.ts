@@ -195,7 +195,7 @@ export function getSkillsIndex(): SkillsIndex | null {
       `[assists-mcp] No assistsx-skills at ${root}; skill:// resources disabled. Run: npm run skills:sync (or docs:sync)`,
     )
   } else {
-    console.info(
+    console.error(
       `[assists-mcp] Loaded ${index.skills.length} skill(s), ${index.entries.length} file(s) from ${root}`,
     )
   }

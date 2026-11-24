@@ -3,7 +3,7 @@
  */
 
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
-import { PACKAGE_VERSION } from './config.js'
+import { PACKAGE_VERSION, isLocalMode } from './config.js'
 import { runWithAuthStore } from './auth/auth-context.js'
 import type { AuthStore } from './auth/auth-store.js'
 import { registerGetCurrentPageNodes } from './tools/get-current-page-nodes.js'
@@ -35,6 +35,7 @@ import { registerAssistsxPracticesDocsResources } from './docs/register-assistsx
 import { registerSkillsResources } from './skills/register-skills-resources.js'
 import { ASSISTS_MCP_INSTRUCTIONS } from './docs/server-instructions.js'
 import { instrumentToolCallLogging } from './utils/tool-call-logger.js'
+import { registerPairDevice } from './tools/pair-device.js'
 
 type RegisterTool = McpServer['registerTool']
 
@@ -51,6 +52,12 @@ function bindAuthStoreToToolHandlers(
         (cb as (...a: unknown[]) => unknown)(...args),
       )) as typeof cb
 
+    if (isLocalMode() && config.description) {
+      config = { ...config, description: config.description
+        .replaceAll('Requires OAuth Connect.', 'Requires a paired device.')
+        .replaceAll('OAuth Connect;', 'a paired device;')
+        .replaceAll('cloud MCP relay enabled', 'local MCP enabled') }
+    }
     return original(name, config, wrapped)
   }) as RegisterTool
 }
@@ -62,7 +69,12 @@ function createAssistsMcpServer(store: AuthStore): McpServer {
       version: PACKAGE_VERSION,
     },
     {
-      instructions: ASSISTS_MCP_INSTRUCTIONS,
+      instructions: isLocalMode()
+        ? ASSISTS_MCP_INSTRUCTIONS.replace(
+            'This MCP uses standard OAuth 2.1 at the transport layer. The MCP client (e.g. Cursor / Claude Code / Codex / OpenCode) must Connect / authorize in its MCP panel. Do not invent device-code or auth_login flows.',
+            'Local stdio mode does not require OAuth. Pair the device before using device tools.',
+          )
+        : ASSISTS_MCP_INSTRUCTIONS,
     },
   )
 
@@ -71,6 +83,7 @@ function createAssistsMcpServer(store: AuthStore): McpServer {
   instrumentToolCallLogging(server, store)
 
   registerAuthStatus(server)
+  if (isLocalMode()) registerPairDevice(server)
 
   registerGetConnectionStatus(server)
 

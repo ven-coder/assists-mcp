@@ -4,6 +4,7 @@
 
 import { getAuthStore } from './auth-context.js'
 import { serverFetchJson } from './server-client.js'
+import { isLocalMode } from '../config.js'
 
 export type AuthStatus = {
   authenticated: boolean
@@ -66,6 +67,7 @@ export async function ensureAuthenticated(): Promise<void> {
  * 云端中继工具调用前：登录 + 有效订阅（会员服务关闭时仅需登录）
  */
 export async function ensureAuthAndSubscription(): Promise<void> {
+  if (isLocalMode()) return
   const status = await fetchAuthStatus()
   if (!status.authenticated) {
     throw new Error(

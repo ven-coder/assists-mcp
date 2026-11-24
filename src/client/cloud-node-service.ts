@@ -5,6 +5,7 @@
 import { readPngSize, type PngSize } from '../utils/png-size.js'
 import type { NodeTree } from '../utils/node-fields.js'
 import { relayRpc } from '../cloud/cloud-relay.js'
+import { isLocalMode } from '../config.js'
 import type {
   CaptureResult,
   CaptureWithImageResult,
@@ -110,6 +111,12 @@ export async function cloudFetchImageBytes(path: string): Promise<Uint8Array> {
 async function captureCurrentPageWithImageOnce(
   scope: NodeLookupScope,
 ): Promise<CaptureWithImageResult> {
+  if (isLocalMode()) {
+    const data = await relayRpc<{ nodes: NodeTree | string; image: unknown; scope?: string }>('capture_page', { scope })
+    const image = decodeImagePayload(data.image)
+    const nodes = typeof data.nodes === 'string' ? JSON.parse(data.nodes) as NodeTree : data.nodes
+    return { nodes, image, screen: readPngSize(image), scope: data.scope || scope }
+  }
   const dataPaths = await cloudFetchDataPaths(scope)
 
   if (!dataPaths.textPath || !dataPaths.imagePath) {

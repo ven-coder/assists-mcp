@@ -1,3 +1,4 @@
+import { isLocalMode } from '../config.js'
 /**
  * 注册 assistsx-skills MCP Resources（skill://…，需登录 + 有效订阅）
  */
@@ -34,7 +35,7 @@ export function registerSkillsResources(
       description:
         'JSON index of AssistsX Agent Skills (skill://). ' +
         'List name/description/uri; then resources/read a skill://…/SKILL.md. ' +
-        'Requires MCP OAuth and an active subscription.',
+        (isLocalMode() ? 'Available offline without OAuth.' : 'Requires MCP OAuth and an active subscription.'),
       mimeType: 'application/json',
     },
     async (uri) =>
@@ -89,7 +90,7 @@ export function registerSkillsResources(
         '(probe with execute_js / nodes, then scaffold). ' +
         'Troubleshoot: skill://assistsx-js/troubleshoot-plugin-issue/SKILL.md ' +
         '(logs + page nodes + execute_js). ' +
-        'Requires MCP OAuth (e.g. in Cursor / Claude Code / Codex / OpenCode) and an active subscription. ' +
+        (isLocalMode() ? 'Available offline without OAuth. ' : 'Requires MCP OAuth (e.g. in Cursor / Claude Code / Codex / OpenCode) and an active subscription. ') +
         'Do not list/read every skill file; read SKILL.md first, then 1–2 references.',
       mimeType: 'text/markdown',
     },

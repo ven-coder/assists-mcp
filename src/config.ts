@@ -4,6 +4,25 @@
  */
 
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+let localMode = false
+export type LocalTransport = 'adb' | 'lan' | 'auto'
+let localDeviceTransport: LocalTransport | null = null
+
+export function setLocalMode(value: boolean, transport: LocalTransport | null = null): void {
+  localMode = value
+  localDeviceTransport = value ? transport : null
+}
+
+export function isLocalMode(): boolean {
+  return localMode
+}
+
+export function getLocalDeviceTransport(): LocalTransport | null {
+  return localDeviceTransport
+}
 
 const DEFAULT_SERVER_URL = 'http://127.0.0.1:3001'
 const DEFAULT_HTTP_PORT = 3100
@@ -45,7 +64,7 @@ export function getOAuthIssuerUrl(): string {
   return getAssistsServerUrl()
 }
 
-export const PACKAGE_VERSION = '0.8.4'
+export const PACKAGE_VERSION = '0.8.7'
 
 /** 嵌入的 assistsx-js-docs 语料根目录（含 docs.config.json 与 docs/） */
 export function getEmbeddedDocsRoot(): string {
@@ -53,7 +72,7 @@ export function getEmbeddedDocsRoot(): string {
   if (raw) {
     return path.resolve(raw)
   }
-  return path.join(process.cwd(), 'embedded-docs')
+  return path.join(isLocalMode() ? packageRoot : process.cwd(), 'embedded-docs')
 }
 
 /** 嵌入的 assists-docs（Assists Android）语料根目录 */
@@ -62,7 +81,7 @@ export function getEmbeddedAssistsDocsRoot(): string {
   if (raw) {
     return path.resolve(raw)
   }
-  return path.join(process.cwd(), 'embedded-assists-docs')
+  return path.join(isLocalMode() ? packageRoot : process.cwd(), 'embedded-assists-docs')
 }
 
 /** 嵌入的 assistsx-practices-docs（Vue 插件最佳实践）语料根目录 */
@@ -71,7 +90,7 @@ export function getEmbeddedPracticesDocsRoot(): string {
   if (raw) {
     return path.resolve(raw)
   }
-  return path.join(process.cwd(), 'embedded-assistsx-practices-docs')
+  return path.join(isLocalMode() ? packageRoot : process.cwd(), 'embedded-assistsx-practices-docs')
 }
 
 /** 嵌入的 assistsx-skills 语料根目录（含 skills.config.json 与 skills/） */
@@ -80,5 +99,5 @@ export function getEmbeddedSkillsRoot(): string {
   if (raw) {
     return path.resolve(raw)
   }
-  return path.join(process.cwd(), 'embedded-skills')
+  return path.join(isLocalMode() ? packageRoot : process.cwd(), 'embedded-skills')
 }

@@ -43,7 +43,7 @@ export type CaptureWithImageResult = CaptureResult & {
 export function resolveBaseUrl(override?: string | null): string {
   if (override?.trim()) {
     throw new Error(
-      'baseUrl override is not supported in cloud relay mode.',
+      'baseUrl override is not supported; use the configured device connection.',
     )
   }
   return 'cloud://relay'

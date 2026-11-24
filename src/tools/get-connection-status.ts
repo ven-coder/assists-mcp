@@ -5,18 +5,25 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { getActiveCloudDevice } from '../cloud/cloud-devices.js'
 import { errResult, okResult } from '../utils/mcp-response.js'
+import { getLocalDeviceTransport, isLocalMode } from '../config.js'
+import { getActualLocalTransport, localRpc } from '../client/local-rpc.js'
 
 export function registerGetConnectionStatus(server: McpServer): void {
   server.registerTool(
     'get_connection_status',
     {
       title: 'Get AssistsX connection status',
-      description:
-        'Return the active assists-server device and online flag for MCP cloud relay.',
+      description: isLocalMode()
+        ? 'Return the paired local device and connection status.'
+        : 'Return the active assists-server device and online flag for MCP cloud relay.',
       inputSchema: {},
     },
     async () => {
       try {
+        if (isLocalMode()) {
+          const activeDevice = await localRpc('get_mcp_info')
+          return okResult({ mode: 'local', transport: getActualLocalTransport() || getLocalDeviceTransport(), state: 'connected', activeDevice })
+        }
         const active = await getActiveCloudDevice()
         if (!active) {
           return okResult({

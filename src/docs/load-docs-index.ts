@@ -154,7 +154,7 @@ export function getDocsIndex(): DocsIndex | null {
       `[assists-mcp] No assistsx-js-docs at ${root}; JS docs resources/search disabled. Run: npm run docs:sync`,
     )
   } else {
-    console.info(
+    console.error(
       `[assists-mcp] Loaded ${index.entries.length} assistsx-js-docs (sdk ${index.config.sdkVersion}, scheme ${index.config.resourceScheme}) from ${root}`,
     )
   }
@@ -179,7 +179,7 @@ export function getAssistsDocsIndex(): DocsIndex | null {
       `[assists-mcp] No assists-docs at ${root}; Assists docs resources/search disabled. Run: npm run docs:sync`,
     )
   } else {
-    console.info(
+    console.error(
       `[assists-mcp] Loaded ${index.entries.length} assists-docs (sdk ${index.config.sdkVersion}, scheme ${index.config.resourceScheme}) from ${root}`,
     )
   }
@@ -204,7 +204,7 @@ export function getPracticesDocsIndex(): DocsIndex | null {
       `[assists-mcp] No assistsx-practices-docs at ${root}; practices docs resources/search disabled. Run: npm run docs:sync`,
     )
   } else {
-    console.info(
+    console.error(
       `[assists-mcp] Loaded ${index.entries.length} assistsx-practices-docs (sdk ${index.config.sdkVersion}, scheme ${index.config.resourceScheme}) from ${root}`,
     )
   }
