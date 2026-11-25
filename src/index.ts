@@ -11,6 +11,7 @@ import { createAssistsMcpServer } from './create-mcp-server.js'
 import { createMemoryAuthStore } from './auth/auth-store.js'
 import { pairLocalDevice } from './client/local-pair.js'
 import { logEvent } from './utils/file-logger.js'
+import { startLocalHeartbeat } from './client/local-heartbeat.js'
 
 async function main(): Promise<void> {
   const args = process.argv.slice(2)
@@ -28,6 +29,7 @@ async function main(): Promise<void> {
     console.error(`assists-mcp — local stdio (${args[3]})`)
     const server = createAssistsMcpServer(createMemoryAuthStore())
     await server.connect(new StdioServerTransport())
+    startLocalHeartbeat()
     return
   }
   console.error(

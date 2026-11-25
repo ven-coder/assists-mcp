@@ -23,6 +23,8 @@ let unregisterForward: (() => void) | undefined
 let autoDeviceId: string | undefined
 let actualTransport: 'adb' | 'lan' | undefined
 
+class LocalRpcHttpError extends Error {}
+
 export function getActualLocalTransport(): 'adb' | 'lan' | undefined { return actualTransport }
 
 function cleanupForward(): void {
@@ -73,7 +75,18 @@ async function loadDevice(): Promise<LocalDevice> {
 
 async function connectCandidate(device: LocalDevice, transport: 'adb' | 'lan', serial?: string): Promise<{ device: LocalDevice; host: string; port: number }> {
   if (transport === 'lan') return { device, host: process.env.ASSISTS_MCP_DEVICE_HOST?.trim() || device.host, port: device.port }
-  const selected = await selectAdbDevice(serial || process.env.ASSISTS_MCP_ADB_SERIAL?.trim() || device.serial)
+  const requested = serial || process.env.ASSISTS_MCP_ADB_SERIAL?.trim()
+  let selected
+  if (requested || !device.serial) {
+    selected = await selectAdbDevice(requested)
+  } else {
+    const devices = await listAdbDevices()
+    const paired = devices.find((item) => item.serial === device.serial && item.state === 'device')
+    const ready = devices.filter((item) => item.state === 'device')
+    if (paired) selected = paired
+    else if (ready.length === 1) selected = ready[0]
+    else selected = await selectAdbDevice(device.serial)
+  }
   const forward = await forwardAdbPort(selected.serial, device.port)
   currentForward = forward.close
   unregisterForward = registerLocalCleanup(forward.close)
@@ -104,7 +117,7 @@ async function requestRpc<T>({ device, host, port }: { device: LocalDevice; host
       response.on('error', reject)
       response.on('end', () => {
         try {
-          if (response.statusCode !== 200) throw new Error(`Local device returned HTTP ${response.statusCode}`)
+          if (response.statusCode !== 200) throw new LocalRpcHttpError(`Local device returned HTTP ${response.statusCode}`)
           const result = JSON.parse(Buffer.concat(chunks).toString('utf8')) as { version: number; id: string; ok: boolean; data?: T; error?: string }
           if (result.version !== 1 || result.id !== id) throw new Error('Invalid local device response.')
           if (!result.ok) throw new Error(result.error || 'Local device request failed.')
@@ -139,13 +152,12 @@ async function connectDevice(): Promise<{ device: LocalDevice; host: string; por
   const adbCandidates = devices.filter((device) => device.transport === 'adb' && device.serial && ready.some((item) => item.serial === device.serial))
     .map((device) => ({ device, serial: device.serial! }))
   if (!adbCandidates.length && ready.length === 1) {
-    for (const device of devices.filter((item) => item.transport === 'lan')) adbCandidates.push({ device, serial: ready[0].serial })
+    for (const device of devices) adbCandidates.push({ device, serial: ready[0].serial })
   }
   const identities = new Set(adbCandidates.map((item) => item.device.certificateSha256.toLowerCase()))
   if (identities.size > 1 || (ready.length > 1 && !adbCandidates.length)) throw new Error('Multiple devices found. Set ASSISTS_MCP_DEVICE_ID and ASSISTS_MCP_ADB_SERIAL to choose one.')
   let chosenId = autoDeviceId || [...identities][0]
-  if (adbCandidates.length) {
-    const candidate = adbCandidates[0]
+  for (const candidate of adbCandidates) {
     chosenId = candidate.device.certificateSha256.toLowerCase()
     try {
       const connection = await connectCandidate(candidate.device, 'adb', candidate.serial)
@@ -170,4 +182,20 @@ export async function localRpc<T>(action: string, payload?: unknown): Promise<T>
   const connection = devicePromise
   try { return await requestRpc<T>(await connection, action, payload) }
   catch (error) { if (devicePromise === connection) invalidateConnection(); throw error }
+}
+
+/** 心跳不支持的旧手机端返回 HTTP 400，不应使现有连接失效。 */
+export async function localHeartbeat(sessionId: string, offline = false): Promise<void> {
+  if (offline && !devicePromise) return
+  if (!devicePromise) devicePromise = connectDevice().catch((error) => { devicePromise = undefined; throw error })
+  const connection = devicePromise
+  try {
+    const target = await connection
+    const transport = actualTransport
+    if (!transport) return
+    await requestRpc(target, 'connection_heartbeat', { sessionId, transport, offline }, 4_000)
+  } catch (error) {
+    if (!(error instanceof LocalRpcHttpError) && devicePromise === connection) invalidateConnection()
+    throw error
+  }
 }

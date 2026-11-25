@@ -15,11 +15,12 @@ await mkdir(records, { recursive: true })
 const pair = selfsigned.generate([{ name: 'commonName', value: 'Auto test' }], { keySize: 2048, algorithm: 'sha256' })
 const fingerprint = createHash('sha256').update(new X509Certificate(pair.cert).raw).digest('hex')
 const token = 'test-token-'.padEnd(48, 'x')
+const reportedTransports: string[] = []
 const server = createServer({ key: pair.private, cert: pair.cert }, (req, res) => {
   assert.equal(req.headers.authorization, `Bearer ${token}`)
   let body = ''
   req.on('data', (chunk) => { body += chunk })
-  req.on('end', () => { const data = JSON.parse(body); res.end(JSON.stringify({ version: 1, id: data.id, ok: true, data: { action: data.action } })) })
+  req.on('end', () => { const data = JSON.parse(body); if (data.action === 'connection_heartbeat') reportedTransports.push(data.payload.transport); res.end(JSON.stringify({ version: 1, id: data.id, ok: true, data: { action: data.action } })) })
 })
 await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
 try {
@@ -35,10 +36,10 @@ exit 0
 `, { mode: 0o700 })
   const config = pathToFileURL(fileURLToPath(new URL('../dist/config.js', import.meta.url))).href
   const rpc = pathToFileURL(fileURLToPath(new URL('../dist/client/local-rpc.js', import.meta.url))).href
-  const code = `import {setLocalMode} from ${JSON.stringify(config)}; import {localRpc,getActualLocalTransport} from ${JSON.stringify(rpc)}; setLocalMode(true,'auto'); try { await localRpc('get_mcp_info'); console.log(getActualLocalTransport()) } catch(e) {console.error(String(e));process.exitCode=1}`
-  async function run(devices: string, adbPort: number) {
+  const code = `import {setLocalMode} from ${JSON.stringify(config)}; import {localRpc,localHeartbeat,getActualLocalTransport} from ${JSON.stringify(rpc)}; setLocalMode(true,process.env.TEST_MODE); try { await localRpc('get_mcp_info'); await localHeartbeat('test-session'); console.log(getActualLocalTransport()) } catch(e) {console.error(String(e));process.exitCode=1}`
+  async function run(devices: string, adbPort: number, mode = 'auto') {
     const child = spawn(process.execPath, ['--input-type=module', '-e', code], {
-      env: { ...process.env, HOME: dir, PATH: `${dir}${path.delimiter}${process.env.PATH ?? ''}`, FAKE_ADB_DEVICES: devices, FAKE_ADB_PORT: String(adbPort) },
+      env: { ...process.env, HOME: dir, PATH: `${dir}${path.delimiter}${process.env.PATH ?? ''}`, FAKE_ADB_DEVICES: devices, FAKE_ADB_PORT: String(adbPort), TEST_MODE: mode },
       stdio: ['ignore', 'pipe', 'pipe'],
     })
     let out = '', err = ''
@@ -50,7 +51,10 @@ exit 0
   assert.deepEqual((await run('test-device\tdevice', address.port)).out, 'adb')
   assert.deepEqual((await run('', address.port)).out, 'lan')
   assert.deepEqual((await run('test-device\tdevice', 1)).out, 'lan')
+  assert.deepEqual(reportedTransports, ['adb', 'lan', 'lan'])
   await rm(path.join(records, `${fingerprint}-lan.json`))
+  assert.deepEqual((await run('usb-serial\tdevice', address.port)).out, 'adb', 'a single USB device can replace the saved wireless ADB serial')
+  assert.deepEqual((await run('usb-serial\tdevice', address.port, 'adb')).out, 'adb', 'fixed ADB mode also accepts a changed serial')
   const unrelated = 'a'.repeat(64)
   await writeFile(path.join(records, `${unrelated}-lan.json`), JSON.stringify({ ...device, certificateSha256: unrelated, transport: 'lan' }))
   const noFallback = await run('test-device\tdevice', 1)

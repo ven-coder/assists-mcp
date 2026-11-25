@@ -3,9 +3,11 @@ const cleanups = new Set<Cleanup>()
 let installed = false
 
 async function cleanupAll(): Promise<void> {
-  const pending = [...cleanups]
-  cleanups.clear()
-  await Promise.allSettled(pending.map((cleanup) => cleanup()))
+  while (cleanups.size) {
+    const cleanup = cleanups.values().next().value as Cleanup
+    cleanups.delete(cleanup)
+    try { await cleanup() } catch { /* 清理失败不影响其余清理任务 */ }
+  }
 }
 
 export function registerLocalCleanup(cleanup: Cleanup): () => void {
