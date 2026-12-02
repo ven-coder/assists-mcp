@@ -62,8 +62,8 @@ exit 0
   assert.match(noFallback.err, /matching paired LAN device/)
   await writeFile(path.join(records, `${fingerprint}-lan.json`), JSON.stringify({ ...device, transport: 'lan' }))
   const ambiguous = await run('', address.port)
-  assert.equal(ambiguous.exit, 1)
-  assert.match(ambiguous.err, /Multiple paired LAN devices/)
+  assert.equal(ambiguous.exit, 0)
+  assert.equal(ambiguous.out, 'lan')
   console.log('Auto ADB preference and same-device LAN fallback: PASSED')
 } finally {
   await new Promise<void>((resolve) => server.close(() => resolve()))

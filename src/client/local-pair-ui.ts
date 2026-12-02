@@ -3,7 +3,7 @@ import { createServer, type Server } from 'node:http'
 import QRCode from 'qrcode'
 import { pairLocalDevice } from './local-pair.js'
 
-let state: { status: 'idle' | 'waiting' | 'paired' | 'failed'; url?: string; error?: string } = { status: 'idle' }
+let state: { status: 'idle' | 'waiting' | 'paired' | 'failed'; url?: string; error?: string; message?: string } = { status: 'idle' }
 let running = false
 
 function openBrowser(url: string): void {
@@ -64,7 +64,7 @@ export async function beginPairing(transport: 'adb' | 'lan'): Promise<typeof sta
     state = { status: 'waiting', url }
     openBrowser(url)
     resolveReady()
-  }).then(() => { state = { status: 'paired' } }, (error: unknown) => {
+  }).then(() => { state = { status: 'paired', ...(process.env.ASSISTS_MCP_DEVICE_ID?.trim() || process.env.ASSISTS_MCP_DEVICE_CONFIG?.trim() ? { message: 'Explicit device configuration takes precedence over the paired device.' } : {}) } }, (error: unknown) => {
     state = { status: 'failed', error: error instanceof Error ? error.message : String(error) }
     rejectReady(error)
   }).finally(() => { running = false; page?.close() })

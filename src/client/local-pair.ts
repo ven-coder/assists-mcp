@@ -7,6 +7,9 @@ import qrcode from 'qrcode-terminal'
 import selfsigned from 'selfsigned'
 import { reverseAdbPort, selectAdbDevice } from './adb-device.js'
 import { registerLocalCleanup } from './local-lifecycle.js'
+import { saveSelection } from './local-selection.js'
+import { localPairingChanged } from './local-rpc.js'
+import { retryLocalHeartbeat } from './local-heartbeat.js'
 
 export async function pairLocalDevice(transport: 'adb' | 'lan', onReady?: (code: string) => Promise<void>): Promise<void> {
   const selected = transport === 'adb'
@@ -45,6 +48,9 @@ export async function pairLocalDevice(transport: 'adb' | 'lan', onReady?: (code:
           certificateSha256: deviceId,
           token: data.token, serial: selected?.serial }, null, 2), { mode: 0o600, flag: 'wx' })
         await rename(temp, file)
+        await saveSelection(deviceId)
+        localPairingChanged()
+        retryLocalHeartbeat()
         console.error(`Paired device ID: ${deviceId.slice(0, 12)}`)
         res.writeHead(200, { 'content-type': 'application/json' }).end('{"ok":true}')
         resolvePair()

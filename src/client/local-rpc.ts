@@ -6,6 +6,7 @@ import path from 'node:path'
 import { getLocalDeviceTransport } from '../config.js'
 import { forwardAdbPort, listAdbDevices, selectAdbDevice } from './adb-device.js'
 import { registerLocalCleanup } from './local-lifecycle.js'
+import { selectedDevice, saveSelection } from './local-selection.js'
 
 type LocalDevice = {
   transport: 'adb' | 'lan'
@@ -21,6 +22,7 @@ let devicePromise: Promise<{ device: LocalDevice; host: string; port: number }> 
 let currentForward: (() => Promise<void>) | undefined
 let unregisterForward: (() => void) | undefined
 let autoDeviceId: string | undefined
+let generation = 0
 let actualTransport: 'adb' | 'lan' | undefined
 
 class LocalRpcHttpError extends Error {}
@@ -56,12 +58,18 @@ async function readDevice(file: string): Promise<LocalDevice> {
   return device
 }
 
+export function localPairingChanged(): void {
+  generation++
+  autoDeviceId = undefined
+  invalidateConnection()
+}
+
 async function loadDevice(): Promise<LocalDevice> {
   let file = process.env.ASSISTS_MCP_DEVICE_CONFIG?.trim()
   if (!file) {
     const directory = path.join(homedir(), '.config', 'assists-mcp', 'devices')
     const names = await readdir(directory).catch(() => [] as string[])
-    const selectedId = process.env.ASSISTS_MCP_DEVICE_ID?.trim().toLowerCase()
+    const selectedId = process.env.ASSISTS_MCP_DEVICE_ID?.trim().toLowerCase() || await selectedDevice(names.filter((name) => name.endsWith(`-${getLocalDeviceTransport()}.json`)).map((name) => path.join(directory, name)))
     const suffix = `-${getLocalDeviceTransport()}.json`
     const matching = names.filter((name) => name.endsWith(suffix) && (!selectedId || name.startsWith(selectedId)))
     if (matching.length > 1) throw new Error(`Multiple paired devices found: ${matching.map((name) => name.slice(0, 12)).join(', ')}. Set ASSISTS_MCP_DEVICE_ID.`)
@@ -131,11 +139,12 @@ async function requestRpc<T>({ device, host, port }: { device: LocalDevice; host
   })
 }
 
-async function connectDevice(): Promise<{ device: LocalDevice; host: string; port: number }> {
+async function connectDevice(version: number): Promise<{ device: LocalDevice; host: string; port: number }> {
   const mode = getLocalDeviceTransport()
   if (mode !== 'auto') {
     const device = await loadDevice()
     const connection = await connectCandidate(device, device.transport)
+    if (version !== generation) throw new Error('Device selection changed. Retry the request.')
     actualTransport = device.transport
     return connection
   }
@@ -143,7 +152,7 @@ async function connectDevice(): Promise<{ device: LocalDevice; host: string; por
   const dir = path.join(homedir(), '.config', 'assists-mcp', 'devices')
   const files = explicit ? [explicit] : (await readdir(dir).catch(() => [] as string[]))
     .filter((name) => /-(adb|lan)\.json$/.test(name)).map((name) => path.join(dir, name))
-  const id = autoDeviceId || process.env.ASSISTS_MCP_DEVICE_ID?.trim().toLowerCase()
+  const id = process.env.ASSISTS_MCP_DEVICE_ID?.trim().toLowerCase() || autoDeviceId || (explicit ? undefined : await selectedDevice(files))
   const devices = (await Promise.all(files.map(readDevice))).filter((device) => !id || device.certificateSha256.toLowerCase().startsWith(id))
   if (!devices.length) throw new Error('No paired local device found. Run pair_device to pair a device.')
   const requestedSerial = process.env.ASSISTS_MCP_ADB_SERIAL?.trim()
@@ -162,6 +171,7 @@ async function connectDevice(): Promise<{ device: LocalDevice; host: string; por
     try {
       const connection = await connectCandidate(candidate.device, 'adb', candidate.serial)
       await requestRpc(connection, 'get_mcp_info', undefined, 5_000)
+      if (version !== generation) throw new Error('Device selection changed. Retry the request.')
       autoDeviceId = chosenId
       actualTransport = 'adb'
       return connection
@@ -172,30 +182,44 @@ async function connectDevice(): Promise<{ device: LocalDevice; host: string; por
   if (!lan.length) throw new Error('No reachable ADB device or matching paired LAN device. Pair this device over LAN to enable fallback.')
   const connection = await connectCandidate(lan[0], 'lan')
   await requestRpc(connection, 'get_mcp_info', undefined, 5_000)
+  if (version !== generation) throw new Error('Device selection changed. Retry the request.')
   autoDeviceId = lan[0].certificateSha256.toLowerCase()
   actualTransport = 'lan'
   return connection
 }
 
+async function getConnection(): Promise<{ device: LocalDevice; host: string; port: number }> {
+  if (!devicePromise) {
+    const version = generation
+    const pending = connectDevice(version).then(async (connection) => {
+      if (version !== generation) throw new Error('Device selection changed. Retry the request.')
+      if (!process.env.ASSISTS_MCP_DEVICE_ID?.trim() && !process.env.ASSISTS_MCP_DEVICE_CONFIG?.trim()) await saveSelection(connection.device.certificateSha256.toLowerCase())
+      return connection
+    }).catch((error) => { if (devicePromise === pending) devicePromise = undefined; throw error })
+    devicePromise = pending
+  }
+  return devicePromise
+}
+
 export async function localRpc<T>(action: string, payload?: unknown): Promise<T> {
-  if (!devicePromise) devicePromise = connectDevice().catch((error) => { devicePromise = undefined; throw error })
-  const connection = devicePromise
+  const version = generation
+  const connection = getConnection()
   try { return await requestRpc<T>(await connection, action, payload) }
-  catch (error) { if (devicePromise === connection) invalidateConnection(); throw error }
+  catch (error) { if (version === generation) invalidateConnection(); throw error }
 }
 
 /** 心跳不支持的旧手机端返回 HTTP 400，不应使现有连接失效。 */
 export async function localHeartbeat(sessionId: string, offline = false): Promise<void> {
   if (offline && !devicePromise) return
-  if (!devicePromise) devicePromise = connectDevice().catch((error) => { devicePromise = undefined; throw error })
-  const connection = devicePromise
+  const version = generation
+  const connection = getConnection()
   try {
     const target = await connection
     const transport = actualTransport
     if (!transport) return
     await requestRpc(target, 'connection_heartbeat', { sessionId, transport, offline }, 4_000)
   } catch (error) {
-    if (!(error instanceof LocalRpcHttpError) && devicePromise === connection) invalidateConnection()
+    if (!(error instanceof LocalRpcHttpError) && version === generation) invalidateConnection()
     throw error
   }
 }

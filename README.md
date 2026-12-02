@@ -45,7 +45,7 @@ npm run dev
 }
 ```
 
-配对凭据保存在电脑用户目录下的 `~/.config/assists-mcp/devices`；手机上可以撤销单台或全部电脑授权。同一传输方式存在多个已配对设备时，配置环境变量 `ASSISTS_MCP_DEVICE_ID` 为配对时显示的设备 ID 前缀；多台 ADB 设备时可指定 `ASSISTS_MCP_ADB_SERIAL`。手机局域网地址变化后，可使用 `ASSISTS_MCP_DEVICE_HOST` 指定新地址。密钥和配对数据不应分享给其他人。
+配对凭据保存在电脑用户目录下的 `~/.config/assists-mcp/devices`；手机上可以撤销单台或全部电脑授权。默认使用最近一次成功配对的设备，后台每 10 秒重试连接；重新扫码成功后切换设备并持久保存。已有历史记录首次升级时选择最近修改的记录。可配置环境变量 `ASSISTS_MCP_DEVICE_ID` 为配对时显示的设备 ID 前缀，显式配置优先于扫码选择；多台 ADB 设备时可指定 `ASSISTS_MCP_ADB_SERIAL`。手机局域网地址变化后，可使用 `ASSISTS_MCP_DEVICE_HOST` 指定新地址。密钥和配对数据不应分享给其他人。
 
 `auto` 优先尝试已授权设备的 ADB，再尝试相同设备的已配对局域网连接。首次配对默认优先使用 ADB；若希望断开 ADB 后仍能自动连接，请通过 `pair_device` 的 `transport: "lan"` 再配对同一台手机。连接建立后不会自动重试可能已执行的操作；断线后的下一次调用会重新选择连接。也可以将 `auto` 换成 `adb` 或 `lan` 固定连接方式。
 
