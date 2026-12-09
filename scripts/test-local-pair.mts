@@ -12,7 +12,7 @@ const dir = await mkdtemp(path.join(tmpdir(), 'assists-pair-test-'))
 const file = path.join(dir, 'device.json')
 const entry = fileURLToPath(new URL('../dist/index.js', import.meta.url))
 const child = spawn(process.execPath, [entry, 'pair', '--device-transport', 'lan'], {
-  env: { ...process.env, ASSISTS_MCP_DEVICE_CONFIG: file }, stdio: ['ignore', 'pipe', 'pipe'],
+  env: { ...process.env, HOME: dir, ASSISTS_MCP_DEVICE_CONFIG: file }, stdio: ['ignore', 'pipe', 'pipe'],
 })
 try {
   let stderr = ''
