@@ -64,6 +64,21 @@ class LocalRpcHttpError extends Error {
 
 export function getActualLocalTransport(): 'adb' | 'lan' | undefined { return actualTransport }
 
+/**
+ * 手机端关闭本地 MCP / 服务重启时会关闭已建立的 keep-alive 连接。
+ * 心跳本身每 10 秒才跑一次，光等下一次 tick 会让「关闭后再打开」多等几秒，
+ * 因此这里把连接被关闭的事件转成一次即时心跳重试。
+ */
+let socketClosedListener: (() => void) | undefined
+const observedSockets = new WeakSet<object>()
+export function setLocalSocketClosedListener(listener: (() => void) | undefined): void { socketClosedListener = listener }
+
+function watchSocket(socket: import('node:net').Socket | null | undefined): void {
+  if (!socket || !socketClosedListener || observedSockets.has(socket)) return
+  observedSockets.add(socket)
+  socket.once('close', () => socketClosedListener?.())
+}
+
 function cleanupForward(): void {
   const close = currentForward
   currentForward = undefined
@@ -177,6 +192,7 @@ async function requestRpc<T>({ device, host, port }: Connection, action: string,
           const result = JSON.parse(text) as { version: number; id: string; ok: boolean; data?: T; error?: string }
           if (result.version !== 1 || result.id !== id) throw new Error('Invalid local device response.')
           if (!result.ok) throw new Error(result.error || 'Local device request failed.')
+          watchSocket(response.socket)
           resolve(result.data as T)
         } catch (error) { reject(error) }
       })
