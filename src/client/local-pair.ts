@@ -48,7 +48,8 @@ export async function pairLocalDevice(transport: 'adb' | 'lan', onReady?: (code:
           certificateSha256: deviceId,
           token: data.token, serial: selected?.serial }, null, 2), { mode: 0o600, flag: 'wx' })
         await rename(temp, file)
-        await saveSelection(deviceId)
+        // 显式指定配置文件时不存在"多设备选择"，也不该改写用户真实的选择记录。
+        if (!process.env.ASSISTS_MCP_DEVICE_CONFIG?.trim()) await saveSelection(deviceId)
         localPairingChanged()
         retryLocalHeartbeat()
         console.error(`Paired device ID: ${deviceId.slice(0, 12)}`)

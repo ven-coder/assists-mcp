@@ -16,6 +16,7 @@ const entry = fileURLToPath(new URL('../dist/index.js', import.meta.url))
 const transport = new StdioClientTransport({ command: process.execPath,
   args: [entry, '--mode', 'local', '--device-transport', 'lan'], stderr: 'pipe',
   env: { ...Object.fromEntries(Object.entries(process.env).filter((entry): entry is [string, string] => entry[1] !== undefined)),
+    HOME: dir,
     PATH: `${dir}${path.delimiter}${process.env.PATH ?? ''}`,
     ASSISTS_MCP_DEVICE_CONFIG: path.join(dir, 'device.json') } })
 const client = new Client({ name: 'pair-tool-test', version: '1' })

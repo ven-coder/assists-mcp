@@ -1,6 +1,10 @@
 type Cleanup = () => Promise<void>
 const cleanups = new Set<Cleanup>()
 let installed = false
+/** 常驻 daemon 的 stdin 是 /dev/null，不能把 stdin 结束当成退出信号。 */
+let daemon = false
+
+export function setDaemonMode(value: boolean): void { daemon = value }
 
 async function cleanupAll(): Promise<void> {
   while (cleanups.size) {
@@ -16,7 +20,7 @@ export function registerLocalCleanup(cleanup: Cleanup): () => void {
     installed = true
     process.once('SIGINT', () => { void cleanupAll().finally(() => process.exit(130)) })
     process.once('SIGTERM', () => { void cleanupAll().finally(() => process.exit(143)) })
-    process.stdin.once('end', () => { void cleanupAll() })
+    if (!daemon) process.stdin.once('end', () => { void cleanupAll() })
   }
   return () => { cleanups.delete(cleanup) }
 }

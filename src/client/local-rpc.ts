@@ -36,6 +36,18 @@ let discoveryAt = 0
  */
 const agent = new Agent({ keepAlive: true, maxSockets: 4, maxFreeSockets: 4 })
 
+/**
+ * 本地 HTTP daemon 模式下多个客户端共享同一台手机：RPC 串行执行，
+ * 避免两个 agent 的点击 / 切前台互相打断。心跳走 requestRpc，不受此队列影响。
+ */
+let callQueue: Promise<unknown> = Promise.resolve()
+
+function serialized<T>(run: () => Promise<T>): Promise<T> {
+  const result = callQueue.then(run, run)
+  callQueue = result.catch(() => undefined)
+  return result
+}
+
 let devicePromise: Promise<Connection> | undefined
 let currentForward: (() => Promise<void>) | undefined
 let unregisterForward: (() => void) | undefined
@@ -282,10 +294,12 @@ async function getConnection(): Promise<Connection> {
 }
 
 export async function localRpc<T>(action: string, payload?: unknown): Promise<T> {
-  const version = generation
-  const connection = getConnection()
-  try { return await requestRpc<T>(await connection, action, payload) }
-  catch (error) { if (version === generation) invalidateConnection(); throw error }
+  return serialized(async () => {
+    const version = generation
+    const connection = getConnection()
+    try { return await requestRpc<T>(await connection, action, payload) }
+    catch (error) { if (version === generation) invalidateConnection(); throw error }
+  })
 }
 
 /** 心跳不支持的旧手机端返回 HTTP 400，不应使现有连接失效。 */

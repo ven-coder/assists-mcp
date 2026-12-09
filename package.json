@@ -32,7 +32,8 @@
     "test:local-rpc": "tsx scripts/test-local-rpc.mts",
     "test:local-pair": "npm run build && tsx scripts/test-local-pair.mts",
     "test:pair-tool": "npm run build && tsx scripts/test-pair-tool.mts",
-    "test:auto-mode": "npm run build && tsx scripts/test-auto-mode.mts"
+    "test:auto-mode": "npm run build && tsx scripts/test-auto-mode.mts",
+    "test:local-http": "npm run build && tsx scripts/test-local-http.mts"
   },
   "keywords": [
     "mcp",

@@ -49,6 +49,42 @@ npm run dev
 
 `auto` 优先尝试已授权设备的 ADB，再尝试相同设备的已配对局域网连接。首次配对默认优先使用 ADB；若希望断开 ADB 后仍能自动连接，请通过 `pair_device` 的 `transport: "lan"` 再配对同一台手机。连接建立后不会自动重试可能已执行的操作；断线后的下一次调用会重新选择连接。也可以将 `auto` 换成 `adb` 或 `lan` 固定连接方式。
 
+### 多 Agent 共享同一个连接（本地 HTTP daemon）
+
+`--mode local` 是 stdio 模式：每个 Agent（Cursor / Claude Code / OpenCode …）都会各自拉起一个进程、各自建立一条手机连接。多个 Agent 同时使用时，可以改成一个常驻 daemon，所有客户端共享同一个进程、同一条手机连接和一份心跳：
+
+```bash
+node dist/index.js serve --device-transport auto --listen 127.0.0.1:7800
+```
+
+启动后会打印 MCP 地址与 Bearer token（首次启动自动生成并保存在 `~/.config/assists-mcp/local-http-token`，之后重启复用）：
+
+```text
+url   = http://127.0.0.1:7800/mcp
+token = <token>  (Authorization: Bearer <token>)
+```
+
+客户端改为远程 MCP 并带上同一个 header：
+
+```json
+{
+  "mcpServers": {
+    "assists": {
+      "type": "http",
+      "url": "http://127.0.0.1:7800/mcp",
+      "headers": { "Authorization": "Bearer <token>" }
+    }
+  }
+}
+```
+
+各客户端的写法略有差异：OpenCode 用 `"type": "remote"`，Cursor 用 `"url"`，Claude Code 用 `claude mcp add --transport http`。
+
+- 每个客户端一个独立 MCP session，但设备连接、配对凭据、心跳和换网重发现只有一份；
+- 设备调用在 daemon 内串行执行（心跳不受影响），避免两个 Agent 的点击 / 切前台互相打断；
+- 只监听 `127.0.0.1`，默认要求 token；`--no-token` 可关闭校验（仅限完全可信的本机）；
+- daemon 需要先于 Agent 启动并常驻（macOS 可用 LaunchAgent，Linux 可用 systemd），daemon 退出时所有 Agent 一起断线。
+
 ## 线上传输与 OAuth
 
 | 项 | 说明 |
@@ -91,6 +127,8 @@ ADB 连接中断后会定期重试；同一手机从无线 ADB 切换到 USB（�
 | `ASSISTS_OAUTH_ISSUER_URL` | OAuth issuer（写入 PRM） | 同 `ASSISTS_SERVER_URL` |
 | `ASSISTS_MCP_RESOURCE_URL` | MCP resource（须与客户端 `url` 一致） | `http://127.0.0.1:3100/mcp` |
 | `ASSISTS_MCP_HTTP_PORT` | HTTP 监听端口 | `3100` |
+| `ASSISTS_MCP_LOCAL_LISTEN` | `serve` 模式监听地址（`host:port`） | `127.0.0.1:7800` |
+| `ASSISTS_MCP_LOCAL_TOKEN` | `serve` 模式 Bearer token；不设置时读取/生成 `~/.config/assists-mcp/local-http-token` | 自动生成 |
 | `ASSISTS_MCP_DOCS_ROOT` | 嵌入的 **assistsx-js-docs** 根目录 | `<cwd>/embedded-docs` |
 | `ASSISTS_MCP_ASSISTS_DOCS_ROOT` | 嵌入的 **assists-docs** 根目录 | `<cwd>/embedded-assists-docs` |
 | `ASSISTS_MCP_PRACTICES_DOCS_ROOT` | 嵌入的 **assistsx-practices-docs** 根目录 | `<cwd>/embedded-assistsx-practices-docs` |
