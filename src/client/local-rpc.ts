@@ -55,7 +55,12 @@ let autoDeviceId: string | undefined
 let generation = 0
 let actualTransport: 'adb' | 'lan' | undefined
 
-class LocalRpcHttpError extends Error {}
+class LocalRpcHttpError extends Error {
+  constructor(readonly status: number, readonly body = '') {
+    // 带上响应体：手机端 NanoHTTPD 的框架级错误是纯文本，排查时能直接看出是帧错位还是业务拒绝。
+    super(`Local device returned HTTP ${status}${body ? `: ${body.replace(/\s+/g, ' ').slice(0, 120)}` : ''}`)
+  }
+}
 
 export function getActualLocalTransport(): 'adb' | 'lan' | undefined { return actualTransport }
 
@@ -131,7 +136,7 @@ async function connectCandidate(device: LocalDevice, transport: 'adb' | 'lan', s
   return { device, host: '127.0.0.1', port: forward.port }
 }
 
-async function requestRpc<T>({ device, host, port }: Connection, action: string, payload?: unknown, timeout = 130_000): Promise<T> {
+async function requestRpc<T>({ device, host, port }: Connection, action: string, payload?: unknown, timeout = 130_000, retried = false): Promise<T> {
   const id = randomUUID()
   const body = JSON.stringify({ version: 1, id, action, payload: payload ?? null })
   return new Promise<T>((resolve, reject) => {
@@ -154,9 +159,22 @@ async function requestRpc<T>({ device, host, port }: Connection, action: string,
       })
       response.on('error', reject)
       response.on('end', () => {
+        const text = Buffer.concat(chunks).toString('utf8')
         try {
-          if (response.statusCode !== 200) throw new LocalRpcHttpError(`Local device returned HTTP ${response.statusCode}`)
-          const result = JSON.parse(Buffer.concat(chunks).toString('utf8')) as { version: number; id: string; ok: boolean; data?: T; error?: string }
+          if (response.statusCode !== 200) {
+            /**
+             * 手机端 NanoHTTPD 的框架级错误是纯文本（例如 keep-alive 连接上残留了上一个请求的 body
+             * 时返回 "BAD REQUEST: Syntax error ..."）并会立刻断开连接。这类响应说明本次请求
+             * 根本没被解析执行，丢掉这条连接后重试一次是安全的。
+             */
+            if (!retried && !/^\s*\{/.test(text)) {
+              req.destroy()
+              resolve(requestRpc<T>({ device, host, port }, action, payload, timeout, true))
+              return
+            }
+            throw new LocalRpcHttpError(response.statusCode ?? 0, text.slice(0, 200))
+          }
+          const result = JSON.parse(text) as { version: number; id: string; ok: boolean; data?: T; error?: string }
           if (result.version !== 1 || result.id !== id) throw new Error('Invalid local device response.')
           if (!result.ok) throw new Error(result.error || 'Local device request failed.')
           resolve(result.data as T)
@@ -302,17 +320,40 @@ export async function localRpc<T>(action: string, payload?: unknown): Promise<T>
   })
 }
 
+/** 撤销配对后如果由另一个进程重新配对，正在运行的连接仍然握着旧 token：读回配对文件里的最新值。 */
+async function diskToken(device: LocalDevice): Promise<string | undefined> {
+  const explicit = process.env.ASSISTS_MCP_DEVICE_CONFIG?.trim()
+  const directory = path.join(homedir(), '.config', 'assists-mcp', 'devices')
+  const files = explicit ? [explicit] : (await readdir(directory).catch(() => [] as string[]))
+    .filter((name) => /-(adb|lan)\.json$/.test(name)).map((name) => path.join(directory, name))
+  for (const file of files) {
+    const current = await readDevice(file).catch(() => undefined)
+    if (current && current.transport === device.transport &&
+        current.certificateSha256.toLowerCase() === device.certificateSha256.toLowerCase()) return current.token
+  }
+  return undefined
+}
+
 /** 心跳不支持的旧手机端返回 HTTP 400，不应使现有连接失效。 */
 export async function localHeartbeat(sessionId: string, offline = false): Promise<void> {
   if (offline && !devicePromise) return
   const version = generation
   const connection = getConnection()
+  let target: Connection | undefined
   try {
-    const target = await connection
+    target = await connection
     const transport = actualTransport
     if (!transport) return
     await requestRpc(target, 'connection_heartbeat', { sessionId, transport, offline }, HEARTBEAT_TIMEOUT_MS)
   } catch (error) {
+    if (error instanceof LocalRpcHttpError && error.status === 401 && target && version === generation) {
+      const token = await diskToken(target.device).catch(() => undefined)
+      const transport = actualTransport
+      if (token && token !== target.device.token && transport) {
+        target.device.token = token
+        return requestRpc(target, 'connection_heartbeat', { sessionId, transport, offline }, HEARTBEAT_TIMEOUT_MS)
+      }
+    }
     if (!(error instanceof LocalRpcHttpError) && version === generation) invalidateConnection()
     throw error
   }
