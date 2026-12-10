@@ -64,6 +64,12 @@ exit 0
   const ambiguous = await run('', address.port)
   assert.equal(ambiguous.exit, 0)
   assert.equal(ambiguous.out, 'lan')
+  // 多台 USB 设备 + 选中设备只有局域网记录：不能因为 adb 侧有歧义就整体失败。
+  // 真机现象：两台手机同时插 USB 时，用 Wi-Fi 扫码配对新手机后一直显示未连接，拔掉一台才恢复。
+  await rm(path.join(records, `${fingerprint}-adb.json`))
+  const lanOnlyWithTwoUsb = await run('a-serial\tdevice\nb-serial\tdevice', 1)
+  assert.equal(lanOnlyWithTwoUsb.exit, 0, 'a LAN-only device must not be blocked by multiple USB devices')
+  assert.equal(lanOnlyWithTwoUsb.out, 'lan')
   console.log('Auto ADB preference and same-device LAN fallback: PASSED')
 } finally {
   await new Promise<void>((resolve) => server.close(() => resolve()))

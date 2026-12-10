@@ -6,6 +6,10 @@ import { logEvent } from '../utils/file-logger.js'
 let retry: (() => void) | undefined
 export function retryLocalHeartbeat(): void { retry?.() }
 
+/** 最近一次心跳失败原因：供状态查询在「未连接」时说明原因，便于直接定位。 */
+let lastError: string | undefined
+export function getLocalHeartbeatError(): string | undefined { return lastError }
+
 /** 连接正常时的心跳间隔；断开后先按 1 秒节奏重试（覆盖开关/重启这类短时中断），持续失败再逐步放慢到 10 秒。 */
 const HEALTHY_DELAY_MS = 10_000
 const RETRY_DELAY_MS = 1_000
@@ -23,11 +27,13 @@ export function startLocalHeartbeat(): void {
     pending = localHeartbeat(sessionId).then(() => {
       if (lastFailure) logEvent('local_heartbeat_recovered', { pid: process.pid })
       lastFailure = undefined
+      lastError = undefined
       failures = 0
     }).catch((error: unknown) => {
       const message = error instanceof Error ? error.message : String(error)
       if (message !== lastFailure) logEvent('local_heartbeat_failed', { pid: process.pid, message })
       lastFailure = message
+      lastError = message
       failures++
     }).finally(() => {
       pending = undefined

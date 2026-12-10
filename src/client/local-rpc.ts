@@ -291,7 +291,13 @@ async function connectDevice(version: number): Promise<Connection> {
     for (const { device } of devices) adbCandidates.push({ device, serial: ready[0].serial })
   }
   const identities = new Set(adbCandidates.map((item) => item.device.certificateSha256.toLowerCase()))
-  if (identities.size > 1 || (ready.length > 1 && !adbCandidates.length)) throw new Error('Multiple devices found. Set ASSISTS_MCP_DEVICE_ID and ASSISTS_MCP_ADB_SERIAL to choose one.')
+  const lanCandidates = devices.filter(({ device }) => device.transport === 'lan')
+  // adb 侧的歧义只影响「能不能用 adb 连这一台」，不该让整体连接失败：选中的设备有局域网记录时
+  // 直接走局域网即可（真机现象：两台手机同时插 USB，用 Wi-Fi 扫码配对新手机后一直显示未连接，
+  // 必须拔掉另一台 USB 才恢复）。只有局域网也没有候选时，才需要人来消除歧义。
+  if (identities.size > 1 || (ready.length > 1 && !adbCandidates.length && !lanCandidates.length)) {
+    throw new Error('Multiple devices found. Set ASSISTS_MCP_DEVICE_ID and ASSISTS_MCP_ADB_SERIAL to choose one.')
+  }
   let chosenId = autoDeviceId || [...identities][0]
   for (const candidate of adbCandidates) {
     chosenId = candidate.device.certificateSha256.toLowerCase()
@@ -304,7 +310,7 @@ async function connectDevice(version: number): Promise<Connection> {
       return connection
     } catch { cleanupForward() }
   }
-  const lan = devices.filter(({ device }) => device.transport === 'lan' && (!chosenId || device.certificateSha256.toLowerCase() === chosenId))
+  const lan = lanCandidates.filter(({ device }) => !chosenId || device.certificateSha256.toLowerCase() === chosenId)
   if (lan.length > 1) throw new Error('Multiple paired LAN devices found. Set ASSISTS_MCP_DEVICE_ID to choose one.')
   if (!lan.length) throw new Error('No reachable ADB device or matching paired LAN device. Pair this device over LAN to enable fallback.')
   const connection = await connectLan(lan[0])
