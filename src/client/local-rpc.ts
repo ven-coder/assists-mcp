@@ -122,11 +122,10 @@ function invalidateAllConnections(reason?: string): void {
 
 export function localPairingChanged(): void {
   generation++
-  const cleared = connections.size
   defaultDeviceId = undefined
-  invalidateAllConnections('pairing_changed')
-  heartbeatStatus.clear()
-  logLocalMcp('pairing_changed', { generation, clearedConnections: cleared })
+  // 新手机接入不应中断其它手机：保留已建立的连接，让心跳继续覆盖。
+  // 同一台手机换了 token 时，下一次心跳会 401，并从配对文件读回新 token。
+  logLocalMcp('pairing_changed', { generation, keptConnections: connections.size })
 }
 
 async function requestRpc<T>(connection: Connection, action: string, payload?: unknown, timeout = 130_000, retried = false, reqId?: string): Promise<T> {
@@ -534,12 +533,33 @@ async function heartbeatConnection(id: string, sessionId: string, offline: boole
  * 还没有任何连接时先连默认设备；设备本身不支持心跳（旧手机端 400）不影响其余设备。
  */
 export async function localHeartbeat(sessionId: string, offline = false): Promise<void> {
-  if (offline && !connections.size) return
-  const existing = connections.size > 0
-  const ids = existing ? [...connections.keys()] : [await resolveDeviceId(undefined)]
+  const cached = [...connections.keys()]
+  if (offline) {
+    // 退出时只通知已经建立的连接，避免为了发离线再新建一条。
+    if (!cached.length) return
+    let firstError: unknown
+    for (const id of cached) {
+      try { await heartbeatConnection(id, sessionId, true, false) }
+      catch (error) { firstError ??= error }
+    }
+    if (firstError) throw firstError
+    return
+  }
+
+  // 心跳同时覆盖「已建立的连接」和「当前默认设备」：
+  // 新手机 enroll 切换默认设备后，旧手机连接保持，新手机也会被连上。
+  let defaultId: string | undefined
+  try {
+    defaultId = await resolveDeviceId(undefined)
+  } catch (error) {
+    if (!cached.length) throw error
+    // 多设备且无默认选择等情况：已有连接继续心跳，不中断。
+    logLocalMcp('heartbeat_default_resolve_failed', { error: error instanceof Error ? error.message : String(error) })
+  }
+  const ids = [...new Set([...cached, ...(defaultId ? [defaultId] : [])])]
   let firstError: unknown
   for (const id of ids) {
-    try { await heartbeatConnection(id, sessionId, offline, !existing) }
+    try { await heartbeatConnection(id, sessionId, false, id === defaultId) }
     catch (error) { firstError ??= error }
   }
   if (firstError) throw firstError

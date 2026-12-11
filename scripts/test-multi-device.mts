@@ -14,7 +14,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import selfsigned from 'selfsigned'
 import { setLocalMode } from '../src/config.js'
-import { localRpc } from '../src/client/local-rpc.js'
+import { localHeartbeat, localPairingChanged, localRpc } from '../src/client/local-rpc.js'
 import { listPairedDevices, resolveDeviceId, summarizePairedDevices } from '../src/client/local-devices.js'
 
 if (process.platform === 'win32') {
@@ -135,6 +135,26 @@ try {
   await localRpc('get_mcp_info', undefined, 'serial-b')
   const again = await localRpc<{ device: string }>('get_mcp_info')
   assert.equal(again.device, phoneA.fingerprint.slice(0, 6))
+
+  // 新手机接入（切换默认设备）不能断开已连接的另一台手机：
+  // 心跳应同时覆盖缓存连接与新默认设备。
+  const aHeartbeats = phoneA.calls.filter((action) => action === 'connection_heartbeat').length
+  const bHeartbeats = phoneB.calls.filter((action) => action === 'connection_heartbeat').length
+  await writeFile(path.join(devicesDir, 'selection.json'), JSON.stringify({ deviceId: phoneB.fingerprint }))
+  localPairingChanged()
+  await localHeartbeat('multi-device-session')
+  assert.ok(
+    phoneA.calls.filter((action) => action === 'connection_heartbeat').length > aHeartbeats,
+    'already connected phone A must keep receiving heartbeats after the default device changed',
+  )
+  assert.ok(
+    phoneB.calls.filter((action) => action === 'connection_heartbeat').length > bHeartbeats,
+    'new default phone B must start receiving heartbeats without dropping A',
+  )
+  const stillA = await localRpc<{ device: string }>('get_mcp_info', undefined, 'serial-a')
+  assert.equal(stillA.device, phoneA.fingerprint.slice(0, 6))
+  const defaultNowB = await localRpc<{ device: string }>('get_mcp_info')
+  assert.equal(defaultNowB.device, phoneB.fingerprint.slice(0, 6))
 
   console.log('Multi-device local routing: PASSED')
 } finally {
