@@ -5,6 +5,7 @@
 
 ## 待发布
 
+- **新增**：本地 MCP 连接诊断日志 `~/.config/assists-mcp/logs/local-mcp.log`（JSONL，单文件上限 1MB、只保留最新内容）。记录目标解析、ADB / 局域网连接尝试与结果、心跳状态变化、RPC reqId / 耗时、enroll、撤销与发现结果，便于 Agent 直接读文件排查连接问题；不含 token / 证书
 - **修复**：手机上在「附近电脑」点「连接」后提示已连接、但「已配对电脑」一直显示未连接——enroll 成功后没有把这台手机设为默认设备，daemon 继续连原来的默认手机。现在接入（附近电脑 / ADB 自动接入）与扫码配对一致，会立即切换默认设备并重连，手机端 1~2 秒内显示「已连接 · 局域网」
 - **新增**：本地模式常驻 daemon。首次调用自动拉起（`assists-mcp serve`），之后所有 Agent 共享同一个进程、同一条手机连接与心跳；`daemon start|stop|status|restart` 可手动管理，`service install|uninstall|status` 可注册为登录自启（launchd / systemd --user / 计划任务）
 - **新增**：手机免扫码接入。手机在 AssistsX「本地 MCP → 附近电脑」中直接发现并连接电脑，无需二维码或配对码；电脑通过 mDNS + UDP 广播 + 端口扫描三级发现，端口被占用时自动顺延并随广播下发实际端口

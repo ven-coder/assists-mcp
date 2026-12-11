@@ -1,6 +1,6 @@
 {
   "name": "assists-mcp",
-  "version": "0.8.8",
+  "version": "0.8.9",
   "description": "MCP server for AssistsX — cloud relay to companion devices and accessibility node JSON",
   "type": "module",
   "license": "MIT",
@@ -36,7 +36,8 @@
     "test:pair-tool": "npm run build && tsx scripts/test-pair-tool.mts",
     "test:auto-mode": "npm run build && tsx scripts/test-auto-mode.mts",
     "test:local-http": "npm run build && tsx scripts/test-local-http.mts",
-    "test:daemon": "npm run build && tsx scripts/test-daemon.mts"
+    "test:daemon": "npm run build && tsx scripts/test-daemon.mts",
+    "test:local-logs": "tsx scripts/test-local-mcp-log.mts"
   },
   "keywords": [
     "mcp",

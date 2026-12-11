@@ -86,6 +86,18 @@ ADB 模式不再需要扫码：`pair_device`（或 `assists-mcp pair --device-tr
 - 本地 HTTP daemon 共享同一个进程，所有客户端共用这套多设备连接池，每个请求各自携带 `device`；
 - 云端模式仍以服务端「当前激活设备」为准，传 `device` 会返回明确的不支持提示。
 
+### 本地连接排查日志（local-mcp.log）
+
+本地 MCP 的连接事件单独写入 `~/.config/assists-mcp/logs/local-mcp.log`（可用 `ASSISTS_MCP_LOG_DIR` 改目录），JSONL 一行一个事件：目标解析、ADB / 局域网尝试、成功失败、心跳状态变化、RPC reqId、enroll、撤销与局域网发现。单文件最多 **1MB**，写满后丢弃最旧内容、只保留最新约 0.9MB，不生成 `.1` 历史文件；心跳只在状态变化时记录，日志不含 token / 证书。
+
+```bash
+tail -n 100 ~/.config/assists-mcp/logs/local-mcp.log
+grep '"event":"connect_fail"' ~/.config/assists-mcp/logs/local-mcp.log | tail
+grep 'd937d904' ~/.config/assists-mcp/logs/local-mcp.log
+```
+
+手机侧对应日志在 App 内部 `files/log-local-mcp.txt`，debug 包可用 `adb exec-out run-as com.ven.assistsx.platform cat files/log-local-mcp.txt` 读取，便于两端按 `reqId` / `sessionId` 对齐排查。
+
 ### 多 Agent 共享同一个连接（本地 HTTP daemon）
 
 本地模式默认就是共享 daemon：`--mode local` 启动的 stdio 客户端会先找 `daemon.json`，存在就通过本地桥接端口复用，不存在才自动拉起一个。需要显式指定监听地址或改回进程内直连时：

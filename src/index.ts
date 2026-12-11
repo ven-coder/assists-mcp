@@ -17,6 +17,7 @@ import { pairLocalDevice } from './client/local-pair.js'
 import { registerLocalCleanup, setDaemonMode } from './client/local-lifecycle.js'
 import { loadOrCreateLocalToken, startLocalHttpTransport } from './transport/local-http-transport.js'
 import { logEvent } from './utils/file-logger.js'
+import { logLocalMcp } from './utils/local-mcp-logger.js'
 import { startLocalHeartbeat } from './client/local-heartbeat.js'
 import { dedupePairedDevices, listPairedDevices } from './client/local-devices.js'
 import { startWithPortFallback } from './daemon/ports.js'
@@ -175,7 +176,20 @@ async function startServe(argv: string[]): Promise<void> {
       })
     : () => undefined
 
+  logLocalMcp('daemon_start', {
+    pid: process.pid,
+    version: PACKAGE_VERSION,
+    transport,
+    mcpPort: http.port,
+    bridgePort: bridge.port,
+    lanPort: lan?.port ?? null,
+    hosts,
+    computerId: identity.id.slice(0, 8),
+    computerName: identity.name,
+  })
+
   registerLocalCleanup(async () => {
+    logLocalMcp('daemon_stop', { pid: process.pid, transport })
     stopDiscovery()
     await lan?.close().catch(() => undefined)
     await bridge.server.close().catch(() => undefined)
@@ -194,6 +208,7 @@ async function startServe(argv: string[]): Promise<void> {
 
 async function startLocalStdio(transport: LocalTransport): Promise<void> {
   setLocalMode(true, transport)
+  logLocalMcp('local_stdio_start', { pid: process.pid, version: PACKAGE_VERSION, transport })
   const server = createAssistsMcpServer(createMemoryAuthStore())
   await server.connect(new StdioServerTransport())
   startLocalHeartbeat()

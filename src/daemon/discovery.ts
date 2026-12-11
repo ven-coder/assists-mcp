@@ -10,6 +10,7 @@ import { hostname, networkInterfaces } from 'node:os'
 import { Bonjour } from 'bonjour-service'
 import { PACKAGE_VERSION } from '../config.js'
 import { logEvent } from '../utils/file-logger.js'
+import { logLocalMcp } from '../utils/local-mcp-logger.js'
 import { DISCOVERY_UDP_PORT, MDNS_SERVICE } from './paths.js'
 
 const BROADCAST_INTERVAL_MS = 2_000
@@ -51,7 +52,10 @@ function broadcastAddresses(): string[] {
 
 function startUdp(payload: Omit<BroadcastPayload, 'v' | 'app' | 'name' | 'version' | 'computerId'>, computerId: string, computerName: string): () => void {
   const socket: UdpSocket = createSocket({ type: 'udp4', reuseAddr: true })
-  socket.on('error', (error) => logEvent('discovery_udp_error', { message: error.message }))
+  socket.on('error', (error) => {
+    logEvent('discovery_udp_error', { message: error.message })
+    logLocalMcp('discovery_udp_error', { message: error.message })
+  })
   socket.bind(() => {
     try { socket.setBroadcast(true) } catch { /* 某些系统需要先 bind */ }
   })
@@ -68,6 +72,7 @@ function startUdp(payload: Omit<BroadcastPayload, 'v' | 'app' | 'name' | 'versio
       socket.send(message, DISCOVERY_UDP_PORT, address, (error) => {
         if (error && (error as NodeJS.ErrnoException).code !== 'ENETUNREACH') {
           logEvent('discovery_udp_send_failed', { address, message: error.message })
+          logLocalMcp('discovery_udp_send_failed', { address, message: error.message })
         }
       })
     }
@@ -97,8 +102,12 @@ function startMdns(options: AdvertiseOptions): () => void {
         hosts: options.hosts.join(','),
       },
     })
-    service.on('error', (error: Error) => logEvent('discovery_mdns_error', { message: error.message }))
+    service.on('error', (error: Error) => {
+      logEvent('discovery_mdns_error', { message: error.message })
+      logLocalMcp('discovery_mdns_error', { message: error.message })
+    })
     logEvent('discovery_mdns_published', { name: instance, port: options.lanPort })
+    logLocalMcp('discovery_mdns_published', { name: instance, port: options.lanPort, mcpPort: options.mcpPort, hosts: options.hosts })
     return () => {
       try {
         service.stop(() => bonjour.destroy())
@@ -108,6 +117,7 @@ function startMdns(options: AdvertiseOptions): () => void {
     }
   } catch (error) {
     logEvent('discovery_mdns_failed', { message: error instanceof Error ? error.message : String(error) })
+    logLocalMcp('discovery_mdns_failed', { message: error instanceof Error ? error.message : String(error) })
     return () => undefined
   }
 }

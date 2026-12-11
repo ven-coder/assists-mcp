@@ -15,6 +15,7 @@ import path from 'node:path'
 import { devicesDirectory } from '../daemon/paths.js'
 import { getLocalDeviceTransport } from '../config.js'
 import { readSavedSelection, saveSelection } from './local-selection.js'
+import { logLocalMcp, shortLogId } from '../utils/local-mcp-logger.js'
 
 export type LocalTransportName = 'adb' | 'lan'
 
@@ -108,7 +109,14 @@ export async function listPairedDevices(): Promise<PairedDevice[]> {
     try {
       const device = await readDevice(file)
       entries.push({ id: deviceIdOf(device), transport: device.transport, device, file })
-    } catch { /* 损坏或缺字段的旧记录不参与选择 */ }
+    } catch (error) {
+      // 损坏或缺字段的旧记录不参与选择；记下文件名前缀方便定位。
+      logLocalMcp('pairing_file_invalid', {
+        file: path.basename(file),
+        id: shortLogId(path.basename(file)),
+        error: error instanceof Error ? error.message : String(error),
+      })
+    }
   }
   return entries
 }
@@ -184,6 +192,14 @@ export async function enrollLanDevice(payload: EnrollPayload): Promise<{ id: str
   // 迁移：旧版用证书指纹命名，enroll 后同一台手机只保留新记录。
   const legacy = path.join(path.dirname(file), `${certificateSha256}-lan.json`)
   if (path.resolve(legacy) !== path.resolve(file)) await unlink(legacy).catch(() => undefined)
+  logLocalMcp('enroll_lan_saved', {
+    device: shortLogId(id),
+    host: payload.host,
+    port: payload.port,
+    model: payload.model ?? null,
+    name: payload.name ?? null,
+    deviceKey: shortLogId(deviceKey),
+  })
   await selectEnrolledDevice(id)
   return { id, file }
 }
@@ -193,14 +209,26 @@ export async function enrollLanDevice(payload: EnrollPayload): Promise<{ id: str
  * 否则 daemon 会继续连原来的默认手机，手机端「已配对电脑」会一直显示未连接。
  */
 async function selectEnrolledDevice(id: string): Promise<void> {
-  if (process.env.ASSISTS_MCP_DEVICE_CONFIG?.trim()) return
+  if (process.env.ASSISTS_MCP_DEVICE_CONFIG?.trim()) {
+    logLocalMcp('selection_skipped', { device: shortLogId(id), reason: 'explicit_device_config' })
+    return
+  }
   await saveSelection(id).catch(() => undefined)
+  logLocalMcp('selection_changed', { device: shortLogId(id), source: 'enroll' })
 }
 
 /** 直接写入一条设备记录（ADB 自动接入等场景）。 */
 export async function saveDeviceRecord(device: LocalDevice): Promise<{ id: string; file: string }> {
   const file = await writeDeviceFile(device)
   const id = deviceIdOf(device)
+  logLocalMcp('device_record_saved', {
+    device: shortLogId(id),
+    transport: device.transport,
+    host: device.host,
+    port: device.port,
+    serial: device.serial ?? null,
+    deviceKey: shortLogId(device.deviceKey),
+  })
   await selectEnrolledDevice(id)
   return { id, file }
 }
@@ -221,6 +249,11 @@ export async function forgetDevice(requested: string): Promise<number> {
     throw new Error(`"${requested}" matches multiple devices (${[...ids].map(shortDeviceId).join(', ')}).`)
   }
   for (const entry of matched) await unlink(entry.file).catch(() => undefined)
+  logLocalMcp('forget_device', {
+    requested: requested,
+    matchedIds: [...ids].map((id) => shortLogId(id)),
+    removedFiles: matched.length,
+  })
   const selection = await readSavedSelection().catch(() => undefined)
   if (selection && ids.has(selection)) {
     await unlink(path.join(devicesDirectory(), 'selection.json')).catch(() => undefined)
@@ -252,6 +285,7 @@ export async function dedupePairedDevices(): Promise<number> {
       removed++
     }
   }
+  if (removed) logLocalMcp('dedupe_paired_devices', { removed })
   return removed
 }
 

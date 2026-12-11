@@ -8,6 +8,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { discoverPhones } from '../client/phone-discovery.js'
 import { listPairedDevices, sha256Hex } from '../client/local-devices.js'
 import { errResult, okResult } from '../utils/mcp-response.js'
+import { logLocalMcp, shortLogId } from '../utils/local-mcp-logger.js'
 
 export function registerDiscoverDevices(server: McpServer): void {
   server.registerTool(
@@ -22,13 +23,12 @@ export function registerDiscoverDevices(server: McpServer): void {
     },
     async () => {
       try {
+        logLocalMcp('discover_devices_start', {})
         const phones = await discoverPhones()
         const paired = await listPairedDevices().catch(() => [])
         const pairedDeviceKeys = new Set(paired.filter((entry) => entry.device.deviceKey).map((entry) => sha256Hex(entry.device.deviceKey!)))
         const pairedFingerprints = new Set(paired.map((entry) => entry.device.certificateSha256.toLowerCase()))
-        return okResult({
-          mode: 'local',
-          devices: phones.map((phone) => ({
+        const devices = phones.map((phone) => ({
             host: phone.host,
             port: phone.rpcPort,
             model: phone.model,
@@ -39,9 +39,20 @@ export function registerDiscoverDevices(server: McpServer): void {
               ? pairedDeviceKeys.has(sha256Hex(phone.deviceKey))
               : pairedFingerprints.has(phone.certSha256.toLowerCase()),
             appVersion: phone.appVersion,
+          }))
+        logLocalMcp('discover_devices_result', {
+          count: devices.length,
+          devices: devices.map((device) => ({
+            host: device.host,
+            port: device.port,
+            model: device.model,
+            deviceKey: shortLogId(device.deviceKey),
+            paired: device.paired,
           })),
         })
+        return okResult({ mode: 'local', devices })
       } catch (error) {
+        logLocalMcp('discover_devices_fail', { error: error instanceof Error ? error.message : String(error) })
         return errResult(error)
       }
     },

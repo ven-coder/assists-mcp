@@ -14,6 +14,7 @@ import { enrollLanDevice, listPairedDevices } from '../client/local-devices.js'
 import { localPairingChanged } from '../client/local-rpc.js'
 import { retryLocalHeartbeat } from '../client/local-heartbeat.js'
 import { logEvent } from '../utils/file-logger.js'
+import { logLocalMcp, shortLogId } from '../utils/local-mcp-logger.js'
 
 const MAX_BODY_BYTES = 256 * 1024
 
@@ -69,6 +70,7 @@ export async function startLanListener(options: LanListenerOptions): Promise<{ p
         return
       }
       if (req.method === 'GET' && pathname === '/discover') {
+        logLocalMcp('lan_discover_request', { remoteHost: remoteHost(req) })
         const info = options.getInfo()
         const devices = await listPairedDevices().catch(() => [])
         sendJson(res, 200, {
@@ -93,6 +95,15 @@ export async function startLanListener(options: LanListenerOptions): Promise<{ p
           sendJson(res, 413, { ok: false, error: error instanceof Error ? error.message : 'Body too large' })
           return
         }
+        const remote = remoteHost(req)
+        const preview = (() => {
+          try { return JSON.parse(raw) as Record<string, unknown> } catch { return {} as Record<string, unknown> }
+        })()
+        logLocalMcp('lan_enroll_request', {
+          remoteHost: remote,
+          deviceKey: typeof preview.deviceKey === 'string' ? shortLogId(preview.deviceKey) : null,
+          model: typeof preview.model === 'string' ? preview.model : null,
+        })
         try {
           const body = JSON.parse(raw) as Record<string, unknown>
           if (body.v !== 1) throw new Error('Unsupported enroll version')
@@ -113,9 +124,20 @@ export async function startLanListener(options: LanListenerOptions): Promise<{ p
           // 新授权凭证生效：断开旧连接，下一次心跳/调用按新记录重连。
           localPairingChanged()
           retryLocalHeartbeat()
-          logEvent('lan_enroll', { id: id.slice(0, 12), host: remoteHost(req) })
+          logEvent('lan_enroll', { id: id.slice(0, 12), host: remote })
+          logLocalMcp('lan_enroll_ok', {
+            device: shortLogId(id),
+            remoteHost: remote,
+            deviceKey: typeof body.deviceKey === 'string' ? shortLogId(body.deviceKey) : null,
+            model: typeof body.model === 'string' ? body.model : null,
+            port: typeof body.port === 'number' ? body.port : null,
+          })
           sendJson(res, 200, { ok: true, deviceId: id })
         } catch (error) {
+          logLocalMcp('lan_enroll_fail', {
+            remoteHost: remote,
+            error: error instanceof Error ? error.message : String(error),
+          })
           sendJson(res, 400, { ok: false, error: error instanceof Error ? error.message : 'Invalid request' })
         }
         return
@@ -125,6 +147,7 @@ export async function startLanListener(options: LanListenerOptions): Promise<{ p
       logEvent('lan_listener_error', { message: error instanceof Error ? error.message : String(error) })
       if (!res.headersSent) sendJson(res, 500, { ok: false, error: 'Internal error' })
       else res.destroy()
+      logLocalMcp('lan_listener_request_error', { message: error instanceof Error ? error.message : String(error) })
     })
   })
   server.on('clientError', (_error, socket) => socket.destroy())
@@ -136,10 +159,12 @@ export async function startLanListener(options: LanListenerOptions): Promise<{ p
   const address = server.address()
   const port = typeof address === 'object' && address ? address.port : options.port
   logEvent('lan_listener_start', { host: options.host, port })
+  logLocalMcp('lan_listener_start', { host: options.host, port })
 
   return {
     port,
     close: async () => {
+      logLocalMcp('lan_listener_stop', { port })
       server.closeIdleConnections()
       server.closeAllConnections()
       await new Promise<void>((resolve) => server.close(() => resolve()))

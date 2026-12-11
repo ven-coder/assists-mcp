@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { localHeartbeat, setLocalSocketClosedListener } from './local-rpc.js'
 import { registerLocalCleanup } from './local-lifecycle.js'
 import { logEvent } from '../utils/file-logger.js'
+import { logLocalMcp } from '../utils/local-mcp-logger.js'
 
 let retry: (() => void) | undefined
 export function retryLocalHeartbeat(): void { retry?.() }
@@ -25,13 +26,19 @@ export function startLocalHeartbeat(): void {
   let failures = 0
   const tick = (): void => {
     pending = localHeartbeat(sessionId).then(() => {
-      if (lastFailure) logEvent('local_heartbeat_recovered', { pid: process.pid })
+      if (lastFailure) {
+        logEvent('local_heartbeat_recovered', { pid: process.pid })
+        logLocalMcp('heartbeat_all_recovered', { pid: process.pid })
+      }
       lastFailure = undefined
       lastError = undefined
       failures = 0
     }).catch((error: unknown) => {
       const message = error instanceof Error ? error.message : String(error)
-      if (message !== lastFailure) logEvent('local_heartbeat_failed', { pid: process.pid, message })
+      if (message !== lastFailure) {
+        logEvent('local_heartbeat_failed', { pid: process.pid, message })
+        logLocalMcp('heartbeat_all_failed', { pid: process.pid, attempts: failures + 1, message })
+      }
       lastFailure = message
       lastError = message
       failures++
