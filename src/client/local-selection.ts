@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import path from 'node:path'
 
@@ -14,13 +14,11 @@ export async function saveSelection(id: string): Promise<void> {
   await rename(temp, file)
 }
 
-export async function selectedDevice(files: string[]): Promise<string | undefined> {
+/** 读取显式保存的默认设备；只认 selection.json，不再按文件时间猜测。 */
+export async function readSavedSelection(): Promise<string | undefined> {
   try {
     const data = JSON.parse(await readFile(selectionFile(), 'utf8')) as { deviceId?: unknown }
     if (typeof data.deviceId === 'string' && /^[a-f0-9]{64}$/.test(data.deviceId)) return data.deviceId
   } catch { /* 兼容尚未保存选择的旧版本 */ }
-  const candidates = await Promise.all(files.map(async (file) => ({ file, time: (await stat(file)).mtimeMs })))
-  candidates.sort ( (a, b) => b.time - a.time || a.file.localeCompare(b.file))
-  const match = candidates[0] && /^([a-f0-9]{64})-(?:adb|lan)\.json$/.exec(path.basename(candidates[0].file))
-  return match?.[1]
+  return undefined
 }

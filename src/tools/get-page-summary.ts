@@ -11,6 +11,7 @@ import {
 import { buildPageSummary } from '../utils/node-query.js'
 import {
   baseUrlSchema,
+  deviceSchema,
   errResult,
   okResult,
   resolveScope,
@@ -28,12 +29,14 @@ const inputSchema = {
     .describe('Max sample texts / viewIds / clickable items. Default: 15.'),
   scope: scopeSchema,
   baseUrl: baseUrlSchema,
+  device: deviceSchema,
 }
 
 export type GetPageSummaryArgs = {
   sampleLimit?: number
   scope?: NodeLookupScope
   baseUrl?: string
+  device?: string
 }
 
 export function registerGetPageSummary(server: McpServer): void {
@@ -51,7 +54,7 @@ export function registerGetPageSummary(server: McpServer): void {
       try {
         const baseUrl = resolveBaseUrl(args.baseUrl)
         const scope = resolveScope(args.scope)
-        const capture = await captureCurrentPage(baseUrl, scope)
+        const capture = await captureCurrentPage(baseUrl, scope, args.device)
         const summary = buildPageSummary(
           capture.nodes,
           capture.screen.width,

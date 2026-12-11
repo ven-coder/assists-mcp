@@ -4,7 +4,7 @@
 
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { fetchPluginLogs, resolveBaseUrl } from '../client/node-service.js'
-import { baseUrlSchema, errResult, okResult } from '../utils/mcp-response.js'
+import { baseUrlSchema, deviceSchema, errResult, okResult } from '../utils/mcp-response.js'
 import { z } from 'zod'
 
 const inputSchema = {
@@ -31,6 +31,7 @@ const inputSchema = {
         '(newest entries are usually at the head). Omit to return full text.',
     ),
   baseUrl: baseUrlSchema,
+  device: deviceSchema,
 }
 
 export type GetPluginLogsArgs = {
@@ -38,6 +39,7 @@ export type GetPluginLogsArgs = {
   fileName?: string
   maxChars?: number
   baseUrl?: string
+  device?: string
 }
 
 export function registerGetPluginLogs(server: McpServer): void {
@@ -60,7 +62,7 @@ export function registerGetPluginLogs(server: McpServer): void {
           packageName: args.packageName,
           fileName: args.fileName,
           maxChars: args.maxChars,
-        })
+        }, args.device)
         return okResult(result)
       } catch (err) {
         return errResult(err)

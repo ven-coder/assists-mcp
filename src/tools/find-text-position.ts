@@ -4,7 +4,7 @@
 
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { executeJs, resolveBaseUrl } from '../client/node-service.js'
-import { baseUrlSchema, errResult, okResult } from '../utils/mcp-response.js'
+import { baseUrlSchema, deviceSchema, errResult, okResult } from '../utils/mcp-response.js'
 import { z } from 'zod'
 
 const regionSchema = z
@@ -41,6 +41,7 @@ const inputSchema = {
     .optional()
     .describe('Execution timeout in milliseconds. Default: 60000.'),
   baseUrl: baseUrlSchema,
+  device: deviceSchema,
 }
 
 export type FindTextPositionArgs = {
@@ -49,6 +50,7 @@ export type FindTextPositionArgs = {
   rotationDegrees?: number
   timeoutMs?: number
   baseUrl?: string
+  device?: string
 }
 
 type OcrPayload = {
@@ -111,7 +113,7 @@ export function registerFindTextPosition(server: McpServer): void {
         const result = await executeJs(baseUrl, {
           code: buildFindJs(args),
           timeoutMs: args.timeoutMs,
-        })
+        }, args.device)
         if (result && typeof result === 'object' && result.ok === false) {
           const detail = [result.error, result.code].filter(Boolean).join(' | ')
           return errResult(new Error(detail || 'OCR execution failed'))

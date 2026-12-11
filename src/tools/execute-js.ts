@@ -4,7 +4,7 @@
 
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { executeJs, resolveBaseUrl } from '../client/node-service.js'
-import { baseUrlSchema, errResult, okResult } from '../utils/mcp-response.js'
+import { baseUrlSchema, deviceSchema, errResult, okResult } from '../utils/mcp-response.js'
 import { z } from 'zod'
 
 const inputSchema = {
@@ -34,6 +34,7 @@ const inputSchema = {
       'Whether to close the float window after execution finishes (success, failure, or timeout). Default: true.',
     ),
   baseUrl: baseUrlSchema,
+  device: deviceSchema,
 }
 
 export type ExecuteJsArgs = {
@@ -41,6 +42,7 @@ export type ExecuteJsArgs = {
   timeoutMs?: number
   autoClose?: boolean
   baseUrl?: string
+  device?: string
 }
 
 export function registerExecuteJs(server: McpServer): void {
@@ -65,7 +67,7 @@ export function registerExecuteJs(server: McpServer): void {
           code: args.code,
           timeoutMs: args.timeoutMs,
           autoClose: args.autoClose,
-        })
+        }, args.device)
         if (result && typeof result === 'object' && result.ok === false) {
           const detail = [result.error, result.code].filter(Boolean).join(' | ')
           return errResult(new Error(detail || 'JS execution failed'))

@@ -20,6 +20,7 @@ import { pruneAndSlimTree } from '../utils/node-slim.js'
 import { buildPageSummary } from '../utils/node-query.js'
 import {
   baseUrlSchema,
+  deviceSchema,
   errResult,
   fieldEnum,
   modeSchema,
@@ -46,6 +47,7 @@ const inputSchema = {
     ),
   scope: scopeSchema,
   baseUrl: baseUrlSchema,
+  device: deviceSchema,
 }
 
 export type SavePageNodesArgs = {
@@ -54,6 +56,7 @@ export type SavePageNodesArgs = {
   outputDir?: string
   scope?: NodeLookupScope
   baseUrl?: string
+  device?: string
 }
 
 async function ensureDir(dir: string): Promise<void> {
@@ -77,7 +80,7 @@ export function registerSavePageNodes(server: McpServer): void {
         const baseUrl = resolveBaseUrl(args.baseUrl)
         const scope = resolveScope(args.scope)
         const mode = resolveMode(args.mode)
-        const capture = await captureCurrentPage(baseUrl, scope)
+        const capture = await captureCurrentPage(baseUrl, scope, args.device)
 
         const nodes =
           mode === 'slim'

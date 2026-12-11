@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -12,11 +13,18 @@ assert.deepEqual(parseAdbDevices('List of devices attached\nusb-1\tdevice\nusb-2
 ])
 
 const entry = fileURLToPath(new URL('../dist/index.js', import.meta.url))
+// 常驻 daemon 会把配对记录写在 HOME 下，测试必须隔离 HOME，避免读到真实设备。
+// 同时禁用 daemon：stdio 测试若拉起 detached daemon，测试结束后它会继续在局域网广播，手机就会看到「两台电脑」。
+const home = await mkdtemp(path.join(tmpdir(), 'assists-stdio-home-'))
 const transport = new StdioClientTransport({
   command: process.execPath,
   args: [entry, '--mode', 'local', '--device-transport', 'lan'],
   cwd: tmpdir(),
-  env: { ASSISTS_MCP_DEVICE_CONFIG: path.join(tmpdir(), `assists-missing-${process.pid}.json`) },
+  env: {
+    HOME: home,
+    ASSISTS_MCP_DAEMON: '0',
+    ASSISTS_MCP_DEVICE_CONFIG: path.join(tmpdir(), `assists-missing-${process.pid}.json`),
+  },
   stderr: 'pipe',
 })
 const client = new Client({ name: 'local-stdio-test', version: '1.0.0' })
@@ -47,4 +55,5 @@ try {
   console.log('Local stdio and offline resources: PASSED')
 } finally {
   await client.close()
+  await rm(home, { recursive: true, force: true }).catch(() => undefined)
 }

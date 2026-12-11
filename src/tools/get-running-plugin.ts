@@ -2,7 +2,7 @@
 
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { getRunningPlugin } from '../client/node-service.js'
-import { errResult, okResult } from '../utils/mcp-response.js'
+import { deviceSchema, errResult, okResult } from '../utils/mcp-response.js'
 
 export function registerGetRunningPlugin(server: McpServer): void {
   server.registerTool(
@@ -10,11 +10,11 @@ export function registerGetRunningPlugin(server: McpServer): void {
     {
       title: 'Get Running Plugin',
       description: 'Return the plugin currently running on the connected phone, including its packageName and starting/running status. Requires OAuth Connect.',
-      inputSchema: {},
+      inputSchema: { device: deviceSchema },
     },
-    async () => {
+    async ({ device }: { device?: string }) => {
       try {
-        return okResult(await getRunningPlugin())
+        return okResult(await getRunningPlugin(device))
       } catch (err) {
         return errResult(err)
       }

@@ -1,27 +1,27 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
-import { readFile, readdir, rename, writeFile } from 'node:fs/promises'
+import { rename, writeFile } from 'node:fs/promises'
 import { Agent, request } from 'node:https'
 import { connect as connectTcp } from 'node:net'
-import { homedir } from 'node:os'
-import path from 'node:path'
 import { getLocalDeviceTransport } from '../config.js'
 import { logEvent } from '../utils/file-logger.js'
 import { forwardAdbPort, listAdbDevices, selectAdbDevice } from './adb-device.js'
 import { discoverLanHost } from './lan-discovery.js'
 import { registerLocalCleanup } from './local-lifecycle.js'
-import { selectedDevice, saveSelection } from './local-selection.js'
+import { saveSelection } from './local-selection.js'
+import {
+  listPairedDevices,
+  resolveDeviceId,
+  shortDeviceId,
+  type LocalDevice,
+  type PairedDevice,
+} from './local-devices.js'
 
-type LocalDevice = {
-  transport: 'adb' | 'lan'
+type Connection = {
+  device: LocalDevice
   host: string
   port: number
-  certificate: string
-  certificateSha256: string
-  token: string
-  serial?: string
+  transport: 'adb' | 'lan'
 }
-
-type Connection = { device: LocalDevice; host: string; port: number }
 
 /** 手机在后台被系统冻结时首次握手实测 20~60 秒，探测和心跳的超时都必须比它更有耐心。 */
 const PROBE_TIMEOUT_MS = 90_000
@@ -37,23 +37,23 @@ let discoveryAt = 0
 const agent = new Agent({ keepAlive: true, maxSockets: 4, maxFreeSockets: 4 })
 
 /**
- * 本地 HTTP daemon 模式下多个客户端共享同一台手机：RPC 串行执行，
- * 避免两个 agent 的点击 / 切前台互相打断。心跳走 requestRpc，不受此队列影响。
+ * 每台手机各自一条连接、一个串行队列：同一台设备上的点击 / 切前台仍然顺序执行，
+ * 不同手机之间互不阻塞，可以并行操作。
  */
-let callQueue: Promise<unknown> = Promise.resolve()
+const connections = new Map<string, Promise<Connection>>()
+const transportById = new Map<string, 'adb' | 'lan'>()
+const forwards = new Map<string, { close: () => Promise<void>; unregister: () => void }>()
+const queues = new Map<string, Promise<unknown>>()
 
-function serialized<T>(run: () => Promise<T>): Promise<T> {
-  const result = callQueue.then(run, run)
-  callQueue = result.catch(() => undefined)
+function serialized<T>(id: string, run: () => Promise<T>): Promise<T> {
+  const previous = queues.get(id) ?? Promise.resolve()
+  const result = previous.then(run, run)
+  queues.set(id, result.catch(() => undefined))
   return result
 }
 
-let devicePromise: Promise<Connection> | undefined
-let currentForward: (() => Promise<void>) | undefined
-let unregisterForward: (() => void) | undefined
-let autoDeviceId: string | undefined
+let defaultDeviceId: string | undefined
 let generation = 0
-let actualTransport: 'adb' | 'lan' | undefined
 
 class LocalRpcHttpError extends Error {
   constructor(readonly status: number, readonly body = '') {
@@ -62,7 +62,18 @@ class LocalRpcHttpError extends Error {
   }
 }
 
-export function getActualLocalTransport(): 'adb' | 'lan' | undefined { return actualTransport }
+export function getActualLocalTransport(): 'adb' | 'lan' | undefined {
+  return defaultDeviceId ? transportById.get(defaultDeviceId) : undefined
+}
+
+/** 指定设备本次实际使用的 transport；未连接时为 undefined。 */
+export function getLocalTransportFor(id: string): 'adb' | 'lan' | undefined {
+  return transportById.get(id.toLowerCase())
+}
+
+export function isLocalDeviceConnected(id: string): boolean {
+  return connections.has(id.toLowerCase())
+}
 
 /**
  * 手机端关闭本地 MCP / 服务重启时会关闭已建立的 keep-alive 连接。
@@ -79,79 +90,33 @@ function watchSocket(socket: import('node:net').Socket | null | undefined): void
   socket.once('close', () => socketClosedListener?.())
 }
 
-function cleanupForward(): void {
-  const close = currentForward
-  currentForward = undefined
-  unregisterForward?.()
-  unregisterForward = undefined
-  if (close) void close().catch(() => undefined)
+function cleanupForward(id: string): void {
+  const forward = forwards.get(id)
+  if (!forward) return
+  forwards.delete(id)
+  forward.unregister()
+  void forward.close().catch(() => undefined)
 }
 
-function invalidateConnection(): void {
-  devicePromise = undefined
-  actualTransport = undefined
-  cleanupForward()
+function invalidateConnection(id: string): void {
+  connections.delete(id)
+  transportById.delete(id)
+  cleanupForward(id)
+  if (defaultDeviceId === id) defaultDeviceId = undefined
 }
 
-async function readDevice(file: string): Promise<LocalDevice> {
-  let device: LocalDevice
-  try { device = JSON.parse(await readFile(file, 'utf8')) as LocalDevice }
-  catch { throw new Error('Local device is not paired. Complete pairing before connecting.') }
-  if (!['adb', 'lan'].includes(device.transport) ||
-      typeof device.host !== 'string' || !device.host.trim() ||
-      !Number.isInteger(device.port) || device.port < 1 || device.port > 65535 ||
-      typeof device.certificate !== 'string' || !device.certificate.includes('BEGIN CERTIFICATE') ||
-      typeof device.certificateSha256 !== 'string' || !/^[a-f0-9]{64}$/i.test(device.certificateSha256) ||
-      typeof device.token !== 'string' || device.token.length < 32) {
-    throw new Error('Local device configuration is invalid.')
-  }
-  return device
+function invalidateAllConnections(): void {
+  for (const id of [...connections.keys()]) invalidateConnection(id)
 }
 
 export function localPairingChanged(): void {
   generation++
-  autoDeviceId = undefined
-  invalidateConnection()
+  defaultDeviceId = undefined
+  invalidateAllConnections()
 }
 
-async function loadDevice(): Promise<{ device: LocalDevice; file: string }> {
-  let file = process.env.ASSISTS_MCP_DEVICE_CONFIG?.trim()
-  if (!file) {
-    const directory = path.join(homedir(), '.config', 'assists-mcp', 'devices')
-    const names = await readdir(directory).catch(() => [] as string[])
-    const selectedId = process.env.ASSISTS_MCP_DEVICE_ID?.trim().toLowerCase() || await selectedDevice(names.filter((name) => name.endsWith(`-${getLocalDeviceTransport()}.json`)).map((name) => path.join(directory, name)))
-    const suffix = `-${getLocalDeviceTransport()}.json`
-    const matching = names.filter((name) => name.endsWith(suffix) && (!selectedId || name.startsWith(selectedId)))
-    if (matching.length > 1) throw new Error(`Multiple paired devices found: ${matching.map((name) => name.slice(0, 12)).join(', ')}. Set ASSISTS_MCP_DEVICE_ID.`)
-    if (!matching.length) throw new Error('Local device is not paired. Complete pairing before connecting.')
-    file = path.join(directory, matching[0])
-  }
-  const device = await readDevice(file)
-  if (device.transport !== getLocalDeviceTransport()) throw new Error('Local device configuration does not match the selected transport.')
-  return { device, file }
-}
-
-async function connectCandidate(device: LocalDevice, transport: 'adb' | 'lan', serial?: string): Promise<Connection> {
-  if (transport === 'lan') return { device, host: process.env.ASSISTS_MCP_DEVICE_HOST?.trim() || device.host, port: device.port }
-  const requested = serial || process.env.ASSISTS_MCP_ADB_SERIAL?.trim()
-  let selected
-  if (requested || !device.serial) {
-    selected = await selectAdbDevice(requested)
-  } else {
-    const devices = await listAdbDevices()
-    const paired = devices.find((item) => item.serial === device.serial && item.state === 'device')
-    const ready = devices.filter((item) => item.state === 'device')
-    if (paired) selected = paired
-    else if (ready.length === 1) selected = ready[0]
-    else selected = await selectAdbDevice(device.serial)
-  }
-  const forward = await forwardAdbPort(selected.serial, device.port)
-  currentForward = forward.close
-  unregisterForward = registerLocalCleanup(forward.close)
-  return { device, host: '127.0.0.1', port: forward.port }
-}
-
-async function requestRpc<T>({ device, host, port }: Connection, action: string, payload?: unknown, timeout = 130_000, retried = false): Promise<T> {
+async function requestRpc<T>(connection: Connection, action: string, payload?: unknown, timeout = 130_000, retried = false): Promise<T> {
+  const { device, host, port } = connection
   const id = randomUUID()
   const body = JSON.stringify({ version: 1, id, action, payload: payload ?? null })
   return new Promise<T>((resolve, reject) => {
@@ -184,7 +149,7 @@ async function requestRpc<T>({ device, host, port }: Connection, action: string,
              */
             if (!retried && !/^\s*\{/.test(text)) {
               req.destroy()
-              resolve(requestRpc<T>({ device, host, port }, action, payload, timeout, true))
+              resolve(requestRpc<T>(connection, action, payload, timeout, true))
               return
             }
             throw new LocalRpcHttpError(response.statusCode ?? 0, text.slice(0, 200))
@@ -226,7 +191,7 @@ function reachable(host: string, port: number): Promise<boolean> {
 }
 
 /** 地址失效时按证书指纹重新发现手机，成功则把新地址写回配对文件。 */
-async function rediscoverHost(connection: Connection, loaded: { device: LocalDevice; file: string }): Promise<Connection | undefined> {
+async function rediscoverHost(connection: Connection, loaded: PairedDevice): Promise<Connection | undefined> {
   if (process.env.ASSISTS_MCP_DEVICE_HOST?.trim()) return undefined
   if (Date.now() - discoveryAt < DISCOVERY_COOLDOWN_MS) return undefined
   discoveryAt = Date.now()
@@ -242,11 +207,16 @@ async function rediscoverHost(connection: Connection, loaded: { device: LocalDev
   } catch (error) {
     logEvent('local_rediscovery_persist_failed', { host, message: error instanceof Error ? error.message : String(error) })
   }
-  return { device: loaded.device, host, port: connection.port }
+  return { device: loaded.device, host, port: connection.port, transport: connection.transport }
 }
 
-async function connectLan(loaded: { device: LocalDevice; file: string }): Promise<Connection> {
-  const connection = await connectCandidate(loaded.device, 'lan')
+async function connectLan(loaded: PairedDevice): Promise<Connection> {
+  const connection: Connection = {
+    device: loaded.device,
+    host: process.env.ASSISTS_MCP_DEVICE_HOST?.trim() || loaded.device.host,
+    port: loaded.device.port,
+    transport: 'lan',
+  }
   if (!(await reachable(connection.host, connection.port))) {
     const rediscovered = await rediscoverHost(connection, loaded)
     if (rediscovered) return rediscovered
@@ -263,120 +233,168 @@ async function connectLan(loaded: { device: LocalDevice; file: string }): Promis
   }
 }
 
-async function connectDevice(version: number): Promise<Connection> {
-  const mode = getLocalDeviceTransport()
-  if (mode !== 'auto') {
-    const loaded = await loadDevice()
-    const connection = loaded.device.transport === 'lan'
-      ? await connectLan(loaded)
-      : await connectCandidate(loaded.device, loaded.device.transport)
+async function connectAdb(device: LocalDevice, id: string, serial?: string): Promise<Connection> {
+  const requested = serial || process.env.ASSISTS_MCP_ADB_SERIAL?.trim()
+  let selected
+  if (requested || !device.serial) {
+    selected = await selectAdbDevice(requested)
+  } else {
+    const devices = await listAdbDevices()
+    const paired = devices.find((item) => item.serial === device.serial && item.state === 'device')
+    const ready = devices.filter((item) => item.state === 'device')
+    if (paired) selected = paired
+    else if (ready.length === 1) selected = ready[0]!
+    else selected = await selectAdbDevice(device.serial)
+  }
+  const forward = await forwardAdbPort(selected.serial, device.port)
+  cleanupForward(id)
+  const unregister = registerLocalCleanup(forward.close)
+  forwards.set(id, { close: forward.close, unregister })
+  return { device, host: '127.0.0.1', port: forward.port, transport: 'adb' }
+}
+
+async function connectDeviceById(id: string, version: number): Promise<Connection> {
+  const mode = getLocalDeviceTransport() ?? 'auto'
+  const all = await listPairedDevices()
+  const entries = all.filter((entry) => entry.id === id && (mode === 'auto' || entry.transport === mode))
+  if (!all.some((entry) => entry.id === id)) {
+    throw new Error(`Unknown paired device: ${shortDeviceId(id)}. Run pair_device or list_devices first.`)
+  }
+  if (!entries.length) {
+    throw new Error(`Device ${shortDeviceId(id)} is not paired for ${mode}. Pair it again with --device-transport ${mode}.`)
+  }
+
+  const finish = (connection: Connection): Connection => {
     if (version !== generation) throw new Error('Device selection changed. Retry the request.')
-    actualTransport = loaded.device.transport
+    transportById.set(id, connection.transport)
     return connection
   }
-  const explicit = process.env.ASSISTS_MCP_DEVICE_CONFIG?.trim()
-  const dir = path.join(homedir(), '.config', 'assists-mcp', 'devices')
-  const files = explicit ? [explicit] : (await readdir(dir).catch(() => [] as string[]))
-    .filter((name) => /-(adb|lan)\.json$/.test(name)).map((name) => path.join(dir, name))
-  const id = process.env.ASSISTS_MCP_DEVICE_ID?.trim().toLowerCase() || autoDeviceId || (explicit ? undefined : await selectedDevice(files))
-  const devices = (await Promise.all(files.map(async (file) => ({ device: await readDevice(file), file }))))
-    .filter(({ device }) => !id || device.certificateSha256.toLowerCase().startsWith(id))
-  if (!devices.length) throw new Error('No paired local device found. Run pair_device to pair a device.')
-  const requestedSerial = process.env.ASSISTS_MCP_ADB_SERIAL?.trim()
-  const adbDevices = await listAdbDevices().catch(() => [])
-  const ready = adbDevices.filter((item) => item.state === 'device' && (!requestedSerial || item.serial === requestedSerial))
-  const adbCandidates = devices.filter(({ device }) => device.transport === 'adb' && device.serial && ready.some((item) => item.serial === device.serial))
-    .map(({ device }) => ({ device, serial: device.serial! }))
-  if (!adbCandidates.length && ready.length === 1) {
-    for (const { device } of devices) adbCandidates.push({ device, serial: ready[0].serial })
+
+  const lanEntry = entries.find((entry) => entry.transport === 'lan')
+  if (mode === 'lan') {
+    return finish(await connectLan(lanEntry!))
   }
-  const identities = new Set(adbCandidates.map((item) => item.device.certificateSha256.toLowerCase()))
-  const lanCandidates = devices.filter(({ device }) => device.transport === 'lan')
-  // adb 侧的歧义只影响「能不能用 adb 连这一台」，不该让整体连接失败：选中的设备有局域网记录时
-  // 直接走局域网即可（真机现象：两台手机同时插 USB，用 Wi-Fi 扫码配对新手机后一直显示未连接，
-  // 必须拔掉另一台 USB 才恢复）。只有局域网也没有候选时，才需要人来消除歧义。
-  if (identities.size > 1 || (ready.length > 1 && !adbCandidates.length && !lanCandidates.length)) {
-    throw new Error('Multiple devices found. Set ASSISTS_MCP_DEVICE_ID and ASSISTS_MCP_ADB_SERIAL to choose one.')
+
+  const adbEntry = entries.find((entry) => entry.transport === 'adb')
+  if (mode === 'adb') {
+    return finish(await connectAdb(adbEntry!.device, id))
   }
-  let chosenId = autoDeviceId || [...identities][0]
-  for (const candidate of adbCandidates) {
-    chosenId = candidate.device.certificateSha256.toLowerCase()
-    try {
-      const connection = await connectCandidate(candidate.device, 'adb', candidate.serial)
-      await requestRpc(connection, 'get_mcp_info', undefined, PROBE_TIMEOUT_MS)
-      if (version !== generation) throw new Error('Device selection changed. Retry the request.')
-      autoDeviceId = chosenId
-      actualTransport = 'adb'
-      return connection
-    } catch { cleanupForward() }
+
+  // auto：优先同一台手机已授权的 ADB，失败再走局域网。
+  let lastError: unknown
+  if (adbEntry) {
+    const requestedSerial = process.env.ASSISTS_MCP_ADB_SERIAL?.trim()
+    const ready = (await listAdbDevices().catch(() => []))
+      .filter((item) => item.state === 'device' && (!requestedSerial || item.serial === requestedSerial))
+    const fileSerial = adbEntry.device.serial
+    const serial = fileSerial && ready.some((item) => item.serial === fileSerial)
+      ? fileSerial
+      : ready.length === 1 ? ready[0]!.serial : undefined
+    if (serial) {
+      try {
+        const connection = await connectAdb(adbEntry.device, id, serial)
+        await requestRpc(connection, 'get_mcp_info', undefined, PROBE_TIMEOUT_MS)
+        return finish(connection)
+      } catch (error) {
+        lastError = error
+        cleanupForward(id)
+      }
+    }
   }
-  const lan = lanCandidates.filter(({ device }) => !chosenId || device.certificateSha256.toLowerCase() === chosenId)
-  if (lan.length > 1) throw new Error('Multiple paired LAN devices found. Set ASSISTS_MCP_DEVICE_ID to choose one.')
-  if (!lan.length) throw new Error('No reachable ADB device or matching paired LAN device. Pair this device over LAN to enable fallback.')
-  const connection = await connectLan(lan[0])
-  if (version !== generation) throw new Error('Device selection changed. Retry the request.')
-  autoDeviceId = lan[0].device.certificateSha256.toLowerCase()
-  actualTransport = 'lan'
-  return connection
+  if (lanEntry) return finish(await connectLan(lanEntry))
+  const detail = lastError instanceof Error ? `: ${lastError.message}` : ''
+  throw new Error(`Device ${shortDeviceId(id)} is unreachable over ADB${detail}. Pair it over LAN to enable fallback.`)
 }
 
-async function getConnection(): Promise<Connection> {
-  if (!devicePromise) {
-    const version = generation
-    const pending = connectDevice(version).then(async (connection) => {
-      if (version !== generation) throw new Error('Device selection changed. Retry the request.')
-      if (!process.env.ASSISTS_MCP_DEVICE_ID?.trim() && !process.env.ASSISTS_MCP_DEVICE_CONFIG?.trim()) await saveSelection(connection.device.certificateSha256.toLowerCase())
-      return connection
-    }).catch((error) => { if (devicePromise === pending) devicePromise = undefined; throw error })
-    devicePromise = pending
-  }
-  return devicePromise
-}
+function getConnection(id: string, asDefault: boolean): Promise<Connection> {
+  if (asDefault) defaultDeviceId = id
+  const cached = connections.get(id)
+  if (cached) return cached
 
-export async function localRpc<T>(action: string, payload?: unknown): Promise<T> {
-  return serialized(async () => {
-    const version = generation
-    const connection = getConnection()
-    try { return await requestRpc<T>(await connection, action, payload) }
-    catch (error) { if (version === generation) invalidateConnection(); throw error }
+  const version = generation
+  const pending = connectDeviceById(id, version).then((connection) => {
+    if (asDefault) {
+      defaultDeviceId = id
+      if (!process.env.ASSISTS_MCP_DEVICE_ID?.trim() && !process.env.ASSISTS_MCP_DEVICE_CONFIG?.trim()) {
+        void saveSelection(id).catch(() => undefined)
+      }
+    }
+    return connection
+  }).catch((error) => {
+    if (connections.get(id) === pending) {
+      connections.delete(id)
+      transportById.delete(id)
+    }
+    if (defaultDeviceId === id && !connections.has(id)) defaultDeviceId = undefined
+    throw error
   })
+  connections.set(id, pending)
+  return pending
+}
+
+export async function localRpc<T>(action: string, payload?: unknown, device?: string): Promise<T> {
+  const id = await resolveDeviceId(device)
+  return serialized(id, async () => {
+    const version = generation
+    const connection = getConnection(id, !device?.trim())
+    try {
+      return await requestRpc<T>(await connection, action, payload)
+    } catch (error) {
+      if (version === generation) invalidateConnection(id)
+      throw error
+    }
+  })
+}
+
+/** 指定设备的连接信息（含实际 transport），供 get_connection_status 使用。 */
+export async function localDeviceInfo(device?: string): Promise<{
+  id: string
+  transport?: 'adb' | 'lan'
+  info: unknown
+}> {
+  const id = await resolveDeviceId(device)
+  const info = await localRpc('get_mcp_info', undefined, device)
+  return { id, transport: transportById.get(id), info }
 }
 
 /** 撤销配对后如果由另一个进程重新配对，正在运行的连接仍然握着旧 token：读回配对文件里的最新值。 */
 async function diskToken(device: LocalDevice): Promise<string | undefined> {
-  const explicit = process.env.ASSISTS_MCP_DEVICE_CONFIG?.trim()
-  const directory = path.join(homedir(), '.config', 'assists-mcp', 'devices')
-  const files = explicit ? [explicit] : (await readdir(directory).catch(() => [] as string[]))
-    .filter((name) => /-(adb|lan)\.json$/.test(name)).map((name) => path.join(directory, name))
-  for (const file of files) {
-    const current = await readDevice(file).catch(() => undefined)
-    if (current && current.transport === device.transport &&
-        current.certificateSha256.toLowerCase() === device.certificateSha256.toLowerCase()) return current.token
-  }
-  return undefined
+  const entries = await listPairedDevices()
+  const id = device.certificateSha256.toLowerCase()
+  return entries.find((entry) => entry.id === id && entry.transport === device.transport)?.device.token
 }
 
-/** 心跳不支持的旧手机端返回 HTTP 400，不应使现有连接失效。 */
-export async function localHeartbeat(sessionId: string, offline = false): Promise<void> {
-  if (offline && !devicePromise) return
+async function heartbeatConnection(id: string, sessionId: string, offline: boolean, asDefault: boolean): Promise<void> {
   const version = generation
-  const connection = getConnection()
-  let target: Connection | undefined
+  const target = await getConnection(id, asDefault)
+  const transport = transportById.get(id) ?? target.transport
   try {
-    target = await connection
-    const transport = actualTransport
-    if (!transport) return
     await requestRpc(target, 'connection_heartbeat', { sessionId, transport, offline }, HEARTBEAT_TIMEOUT_MS)
   } catch (error) {
-    if (error instanceof LocalRpcHttpError && error.status === 401 && target && version === generation) {
+    if (error instanceof LocalRpcHttpError && error.status === 401) {
       const token = await diskToken(target.device).catch(() => undefined)
-      const transport = actualTransport
-      if (token && token !== target.device.token && transport) {
+      if (token && token !== target.device.token) {
         target.device.token = token
         return requestRpc(target, 'connection_heartbeat', { sessionId, transport, offline }, HEARTBEAT_TIMEOUT_MS)
       }
     }
-    if (!(error instanceof LocalRpcHttpError) && version === generation) invalidateConnection()
+    if (!(error instanceof LocalRpcHttpError) && version === generation) invalidateConnection(id)
     throw error
   }
+}
+
+/**
+ * 心跳覆盖所有已建立的设备连接：每台被 MCP 用过的手机都保持「已连接」。
+ * 还没有任何连接时先连默认设备；设备本身不支持心跳（旧手机端 400）不影响其余设备。
+ */
+export async function localHeartbeat(sessionId: string, offline = false): Promise<void> {
+  if (offline && !connections.size) return
+  const existing = connections.size > 0
+  const ids = existing ? [...connections.keys()] : [await resolveDeviceId(undefined)]
+  let firstError: unknown
+  for (const id of ids) {
+    try { await heartbeatConnection(id, sessionId, offline, !existing) }
+    catch (error) { firstError ??= error }
+  }
+  if (firstError) throw firstError
 }

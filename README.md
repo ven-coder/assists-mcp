@@ -45,16 +45,55 @@ npm run dev
 }
 ```
 
-配对凭据保存在电脑用户目录下的 `~/.config/assists-mcp/devices`；手机上可以撤销单台或全部电脑授权。默认使用最近一次成功配对的设备，后台每 10 秒重试连接；重新扫码成功后切换设备并持久保存。已有历史记录首次升级时选择最近修改的记录。可配置环境变量 `ASSISTS_MCP_DEVICE_ID` 为配对时显示的设备 ID 前缀，显式配置优先于扫码选择；多台 ADB 设备时可指定 `ASSISTS_MCP_ADB_SERIAL`。手机局域网地址变化后会自动重发现：连接失败时扫描本机各网段的 MCP 端口，用配对时固定的证书指纹确认身份，命中后把新地址写回配对文件；也可用 `ASSISTS_MCP_DEVICE_HOST` 强制指定地址。手机在后台被系统冻结时首次连接可能需要 20~60 秒，客户端会等待该冷启动，连上后由 10 秒心跳复用同一条长连接，后续请求恢复到毫秒级。密钥和配对数据不应分享给其他人。
+配对凭据保存在电脑用户目录下的 `~/.config/assists-mcp/devices`；手机上可以撤销单台或全部电脑授权。默认设备按 `ASSISTS_MCP_DEVICE_ID` → 最近一次配对 / 选择的记录（`selection.json`）确定；重新扫码成功后切换默认设备并持久保存。可配置环境变量 `ASSISTS_MCP_DEVICE_ID` 为配对时显示的设备 ID 前缀；多台 ADB 设备时可指定 `ASSISTS_MCP_ADB_SERIAL`。手机局域网地址变化后会自动重发现：连接失败时扫描本机各网段的 MCP 端口，用配对时固定的证书指纹确认身份，命中后把新地址写回配对文件；也可用 `ASSISTS_MCP_DEVICE_HOST` 强制指定地址。手机在后台被系统冻结时首次连接可能需要 20~60 秒，客户端会等待该冷启动，连上后由 10 秒心跳复用同一条长连接，后续请求恢复到毫秒级。密钥和配对数据不应分享给其他人。
 
 `auto` 优先尝试已授权设备的 ADB，再尝试相同设备的已配对局域网连接。首次配对默认优先使用 ADB；若希望断开 ADB 后仍能自动连接，请通过 `pair_device` 的 `transport: "lan"` 再配对同一台手机。连接建立后不会自动重试可能已执行的操作；断线后的下一次调用会重新选择连接。也可以将 `auto` 换成 `adb` 或 `lan` 固定连接方式。
 
+### 常驻 daemon 与手机免扫码连接
+
+本地模式现在默认走常驻 daemon：第一个 Agent 启动时自动拉起，后续所有 Agent 复用同一个进程、同一条手机连接和同一份心跳（`~/.config/assists-mcp/daemon.json` 记录实际端口与 token）。
+
+```bash
+node dist/index.js daemon start     # 手动拉起（已运行则直接复用）
+node dist/index.js daemon status    # 版本 / pid / 端口 / 已配对设备数
+node dist/index.js service install  # 注册登录自启：launchd / systemd --user / 计划任务
+node dist/index.js service status
+```
+
+手机端在 **AssistsX → 设置 → MCP → 本地 MCP → 附近电脑** 中直接发现电脑并点「连接」，不需要二维码或配对码。电脑侧同时提供：
+
+- mDNS `_assistsx-mcp._tcp`：路由器允许组播时最快；
+- UDP `39174` 广播：每 2 秒一次，端口漂移也能拿到实际值；
+- `/24` 端口扫描（`7802`–`7809`）：前两者被拦时的兜底。
+
+端口规划：`7800` 本机 MCP、`7801` stdio 桥接、`7802` 局域网发现（被占用时自动向后顺延，并随广播下发）。Agent 也可以调用 `discover_devices` 查看附近手机、`forget_device` 清理记录。
+
+ADB 模式不再需要扫码：`pair_device`（或 `assists-mcp pair --device-transport adb` 之外的自动路径）会通过已授权的 `adb forward` 自动完成接入。首次纯无线调试仍需系统配对码，或先用一次 USB。
+
+跨网段、组播被拦时仍可用二维码兜底：`node dist/index.js pair --device-transport lan`。设置 `ASSISTS_MCP_DAEMON=0` 可退回每个进程各自直连的旧行为。
+
+
+
+### 同时连接多台手机（本地模式）
+
+本地模式可以在一个 daemon 里同时保持多台手机连接，并在每次工具调用时用 `device` 参数指定目标：
+
+- `device` 支持 ADB serial（推荐；配对记录里有 serial 时可用）或配对时终端显示的 12 位设备 ID 前缀；
+- 不传 `device` 时使用默认设备（`ASSISTS_MCP_DEVICE_ID` → `selection.json`）；只有一台配对设备时自动选中；
+- 存在多台设备又没有默认选择时直接报错并列出候选，避免静默操作到错误的手机；
+- 用 `list_devices` 查看已配对设备、serial、局域网地址、当前是否已连接；
+- 同一台手机上的调用仍然串行执行，不同手机之间并行、互不阻塞；
+- 本地 HTTP daemon 共享同一个进程，所有客户端共用这套多设备连接池，每个请求各自携带 `device`；
+- 云端模式仍以服务端「当前激活设备」为准，传 `device` 会返回明确的不支持提示。
+
 ### 多 Agent 共享同一个连接（本地 HTTP daemon）
 
-`--mode local` 是 stdio 模式：每个 Agent（Cursor / Claude Code / OpenCode …）都会各自拉起一个进程、各自建立一条手机连接。多个 Agent 同时使用时，可以改成一个常驻 daemon，所有客户端共享同一个进程、同一条手机连接和一份心跳：
+本地模式默认就是共享 daemon：`--mode local` 启动的 stdio 客户端会先找 `daemon.json`，存在就通过本地桥接端口复用，不存在才自动拉起一个。需要显式指定监听地址或改回进程内直连时：
 
 ```bash
 node dist/index.js serve --device-transport auto --listen 127.0.0.1:7800
+# 或让客户端各自直连（旧行为）
+ASSISTS_MCP_DAEMON=0 npx assists-mcp --mode local --device-transport auto
 ```
 
 启动后会打印 MCP 地址与 Bearer token（首次启动自动生成并保存在 `~/.config/assists-mcp/local-http-token`，之后重启复用）：
@@ -244,6 +283,17 @@ npm run dev
 ```
 
 发布镜像时 `./build-push-aliyun.sh <tag>` 会强制 `docs:sync`（含 skills）。
+
+### 发布 npm 包
+
+```bash
+npm run release                      # 交互式选版本 → 检查登录 → docs:sync → docs:verify → npm publish
+npm run release -- --bump patch      # 直接补丁升级（不询问）
+npm run release -- --version 0.8.8   # 指定版本
+npm run release -- --bump patch --dry-run   # 演练，不上传且还原版本号
+```
+
+脚本会同步改写 `package.json` / `package-lock.json` 的版本号；npm 未登录时自动执行 `npm login --auth-type=web` 调起浏览器。发布失败或演练结束会还原版本号。发布后仍需手动把 CHANGELOG「待发布」改为版本化标题并提交。
 
 ## 工具一览（节点）
 

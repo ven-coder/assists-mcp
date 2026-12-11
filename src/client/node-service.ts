@@ -68,8 +68,9 @@ export type ExecuteJsResponse = {
 export async function executeJs(
   _baseUrl: string,
   request: ExecuteJsRequest,
+  device?: string,
 ): Promise<ExecuteJsResponse> {
-  return cloudExecuteJs(request)
+  return cloudExecuteJs(request, device)
 }
 
 export type FetchJsRunLogsRequest = {
@@ -108,8 +109,9 @@ export type JsRunLogsResponse = {
 export async function fetchJsRunLogs(
   _baseUrl: string,
   request: FetchJsRunLogsRequest = {},
+  device?: string,
 ): Promise<JsRunLogsResponse> {
-  return cloudFetchJsRunLogs(request)
+  return cloudFetchJsRunLogs(request, device)
 }
 
 export type FetchPluginLogsRequest = {
@@ -148,8 +150,9 @@ export type PluginLogsResponse = PluginLogsListResponse | PluginLogsReadResponse
 export async function fetchPluginLogs(
   _baseUrl: string,
   request: FetchPluginLogsRequest = {},
+  device?: string,
 ): Promise<PluginLogsResponse> {
-  return cloudFetchPluginLogs(request)
+  return cloudFetchPluginLogs(request, device)
 }
 
 export type InstalledPluginSummary = {
@@ -220,32 +223,35 @@ export type StopPluginResponse = {
 /** 经云端中继安装局域网插件配置 */
 export async function installLanPlugin(
   request: InstallLanPluginRequest,
+  device?: string,
 ): Promise<InstallLanPluginResponse> {
-  return cloudInstallLanPlugin(request)
+  return cloudInstallLanPlugin(request, device)
 }
 
 /** 经云端中继列出已安装插件 */
-export async function listPlugins(): Promise<ListPluginsResponse> {
-  return cloudListPlugins()
+export async function listPlugins(device?: string): Promise<ListPluginsResponse> {
+  return cloudListPlugins(device)
 }
 
 /** 经云端中继运行已安装插件 */
 export async function runPlugin(
   request: RunPluginRequest,
+  device?: string,
 ): Promise<RunPluginResponse> {
-  return cloudRunPlugin(request)
+  return cloudRunPlugin(request, device)
 }
 
 /** 经云端中继查询当前运行插件 */
-export async function getRunningPlugin(): Promise<RunningPluginResponse> {
-  return cloudGetRunningPlugin()
+export async function getRunningPlugin(device?: string): Promise<RunningPluginResponse> {
+  return cloudGetRunningPlugin(device)
 }
 
 /** 经云端中继停止当前插件（需匹配 packageName） */
 export async function stopPlugin(
   request: StopPluginRequest,
+  device?: string,
 ): Promise<StopPluginResponse> {
-  return cloudStopPlugin(request)
+  return cloudStopPlugin(request, device)
 }
 
 /**
@@ -254,8 +260,9 @@ export async function stopPlugin(
 export async function captureCurrentPage(
   _baseUrl: string,
   scope: NodeLookupScope = 'active_window',
+  device?: string,
 ): Promise<CaptureResult> {
-  return cloudCaptureCurrentPage(scope)
+  return cloudCaptureCurrentPage(scope, device)
 }
 
 /**
@@ -264,6 +271,7 @@ export async function captureCurrentPage(
 export async function captureCurrentPageWithImage(
   _baseUrl: string,
   scope: NodeLookupScope = 'active_window',
+  device?: string,
 ): Promise<CaptureWithImageResult> {
-  return cloudCaptureCurrentPageWithImage(scope)
+  return cloudCaptureCurrentPageWithImage(scope, device)
 }

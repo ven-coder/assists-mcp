@@ -16,6 +16,7 @@ import { isInitializeRequest } from '@modelcontextprotocol/sdk/types.js'
 import type { AuthStore } from '../auth/auth-store.js'
 import { createMemoryAuthStore } from '../auth/auth-store.js'
 import { createAssistsMcpServer } from '../create-mcp-server.js'
+import { PACKAGE_VERSION } from '../config.js'
 import { logEvent } from '../utils/file-logger.js'
 
 /** 断开的客户端由 transport.onclose 清理；这里只兜底长期不活跃的 session。 */
@@ -80,7 +81,7 @@ export async function loadOrCreateLocalToken(): Promise<string> {
   return token
 }
 
-export async function startLocalHttpTransport(options: LocalHttpOptions): Promise<{ url: string; close: () => Promise<void> }> {
+export async function startLocalHttpTransport(options: LocalHttpOptions): Promise<{ url: string; port: number; close: () => Promise<void> }> {
   const sessions = new Map<string, SessionEntry>()
 
   async function createSession(sessionId: string): Promise<SessionEntry> {
@@ -109,6 +110,26 @@ export async function startLocalHttpTransport(options: LocalHttpOptions): Promis
 
   async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const pathname = (req.url ?? '/').split('?')[0] ?? '/'
+    if (pathname === '/health') {
+      if (req.method !== 'GET') {
+        res.statusCode = 405
+        res.end('Method Not Allowed')
+        return
+      }
+      if (!authorized(typeof req.headers.authorization === 'string' ? req.headers.authorization : undefined, options.token)) {
+        rpcError(res, 401, -32001, 'Unauthorized: missing or invalid bearer token.')
+        return
+      }
+      const address = httpServer.address()
+      sendJson(res, 200, {
+        ok: true,
+        pid: process.pid,
+        version: PACKAGE_VERSION,
+        port: typeof address === 'object' && address ? address.port : options.port,
+        uptimeMs: Math.round(process.uptime() * 1000),
+      })
+      return
+    }
     if (pathname !== '/mcp' && pathname !== '/') {
       res.statusCode = 404
       res.setHeader('Content-Type', 'text/plain; charset=utf-8')
@@ -183,8 +204,10 @@ export async function startLocalHttpTransport(options: LocalHttpOptions): Promis
       try { await entry.transport.close() } catch { /* 已关闭的 session 忽略 */ }
     }
     sessions.clear()
+    httpServer.closeIdleConnections()
+    httpServer.closeAllConnections()
     await new Promise<void>((resolve) => httpServer.close(() => resolve()))
   }
 
-  return { url, close }
+  return { url, port, close }
 }

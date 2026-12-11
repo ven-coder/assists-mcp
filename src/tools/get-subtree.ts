@@ -12,6 +12,7 @@ import {
 import { getSubtree } from '../utils/node-query.js'
 import {
   baseUrlSchema,
+  deviceSchema,
   errResult,
   modeSchema,
   okResult,
@@ -42,6 +43,7 @@ const inputSchema = {
   mode: modeSchema,
   scope: scopeSchema,
   baseUrl: baseUrlSchema,
+  device: deviceSchema,
 }
 
 export type GetSubtreeArgs = {
@@ -51,6 +53,7 @@ export type GetSubtreeArgs = {
   mode?: ToolMode
   scope?: NodeLookupScope
   baseUrl?: string
+  device?: string
 }
 
 export function registerGetSubtree(server: McpServer): void {
@@ -73,7 +76,7 @@ export function registerGetSubtree(server: McpServer): void {
         const baseUrl = resolveBaseUrl(args.baseUrl)
         const scope = resolveScope(args.scope)
         const mode = resolveMode(args.mode)
-        const capture = await captureCurrentPage(baseUrl, scope)
+        const capture = await captureCurrentPage(baseUrl, scope, args.device)
         const subtree = getSubtree(capture.nodes, {
           path: args.path,
           viewId: args.viewId,

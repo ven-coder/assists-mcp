@@ -4,7 +4,7 @@
 
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { runPlugin } from '../client/node-service.js'
-import { errResult, okResult } from '../utils/mcp-response.js'
+import { deviceSchema, errResult, okResult } from '../utils/mcp-response.js'
 import { z } from 'zod'
 
 const inputSchema = {
@@ -22,11 +22,13 @@ const inputSchema = {
       'LAN base URL of an already-installed remote plugin (e.g. http://192.168.1.10:5173), ' +
         'served from the USER computer. Must match the saved path. Provide this or packageName.',
     ),
+  device: deviceSchema,
 }
 
 export type RunPluginArgs = {
   packageName?: string
   url?: string
+  device?: string
 }
 
 export function registerRunPlugin(server: McpServer): void {
@@ -61,7 +63,7 @@ export function registerRunPlugin(server: McpServer): void {
             ),
           )
         }
-        const result = await runPlugin({ packageName, url })
+        const result = await runPlugin({ packageName, url }, args.device)
         return okResult(result)
       } catch (err) {
         return errResult(err)

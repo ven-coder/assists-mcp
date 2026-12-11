@@ -16,9 +16,16 @@ export type RelayRequest = {
 export async function relayRpc<T = unknown>(
   action: string,
   payload?: unknown,
+  device?: string,
 ): Promise<T> {
   if (isLocalMode()) {
-    return localRpc<T>(action, payload)
+    return localRpc<T>(action, payload, device)
+  }
+  if (device?.trim()) {
+    throw new Error(
+      'Per-call device selection is only supported in local mode. ' +
+        'Select the active device in AssistsX or the admin console instead.',
+    )
   }
   await ensureAuthAndSubscription()
   return serverFetchJson<T>('/api/mcp/relay', {

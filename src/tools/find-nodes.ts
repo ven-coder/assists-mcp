@@ -12,6 +12,7 @@ import {
 import { findNodes } from '../utils/node-query.js'
 import {
   baseUrlSchema,
+  deviceSchema,
   errResult,
   okResult,
   resolveScope,
@@ -46,6 +47,7 @@ const inputSchema = {
     .describe('Max matches to return. Default: 30.'),
   scope: scopeSchema,
   baseUrl: baseUrlSchema,
+  device: deviceSchema,
 }
 
 export type FindNodesArgs = {
@@ -58,6 +60,7 @@ export type FindNodesArgs = {
   limit?: number
   scope?: NodeLookupScope
   baseUrl?: string
+  device?: string
 }
 
 export function registerFindNodes(server: McpServer): void {
@@ -88,7 +91,7 @@ export function registerFindNodes(server: McpServer): void {
 
         const baseUrl = resolveBaseUrl(args.baseUrl)
         const scope = resolveScope(args.scope)
-        const capture = await captureCurrentPage(baseUrl, scope)
+        const capture = await captureCurrentPage(baseUrl, scope, args.device)
         const matches = findNodes(capture.nodes, {
           viewId: args.viewId,
           text: args.text,

@@ -72,6 +72,8 @@ This MCP uses standard OAuth 2.1 at the transport layer. The MCP client (e.g. Cu
 
 For live device UI inspection use get_page_summary / find_nodes / screenshots as needed. Prefer slim summaries over full trees.
 
+Local mode keeps connections per phone and can hold several phones at once. Call list_devices to see paired devices; pass \`device\` (ADB serial or 12-char device ID prefix from list_devices / pairing output) to any device tool to target one phone. Omit \`device\` to use the default device (ASSISTS_MCP_DEVICE_ID or the last paired/selected one). Cloud mode has a single active device and ignores per-call selection.
+
 When the accessibility tree has no stable viewId/text (or you need visual text), use ocr_screen_texts / find_text_position instead: they capture the screen and run on-device ML Kit Chinese OCR. Requires Android 11+/API 30 and screen capture capability. Prefer find_nodes / findById / findByTags first (cheaper, more stable); use OCR as fallback. Recognition auto-hides overlays and is slower — budget the timeoutMs (default 60s). Use returned centerX/centerY with a gesture-click to tap.
 
 ## execute_js return values (do not misread)

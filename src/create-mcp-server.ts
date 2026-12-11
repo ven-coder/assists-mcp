@@ -36,6 +36,9 @@ import { registerSkillsResources } from './skills/register-skills-resources.js'
 import { ASSISTS_MCP_INSTRUCTIONS } from './docs/server-instructions.js'
 import { instrumentToolCallLogging } from './utils/tool-call-logger.js'
 import { registerPairDevice } from './tools/pair-device.js'
+import { registerListDevices } from './tools/list-devices.js'
+import { registerDiscoverDevices } from './tools/discover-devices.js'
+import { registerForgetDevice } from './tools/forget-device.js'
 
 type RegisterTool = McpServer['registerTool']
 
@@ -83,7 +86,12 @@ function createAssistsMcpServer(store: AuthStore): McpServer {
   instrumentToolCallLogging(server, store)
 
   registerAuthStatus(server)
-  if (isLocalMode()) registerPairDevice(server)
+  if (isLocalMode()) {
+    registerPairDevice(server)
+    registerListDevices(server)
+    registerDiscoverDevices(server)
+    registerForgetDevice(server)
+  }
 
   registerGetConnectionStatus(server)
 

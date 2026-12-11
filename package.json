@@ -1,6 +1,6 @@
 {
   "name": "assists-mcp",
-  "version": "0.8.7",
+  "version": "0.8.8",
   "description": "MCP server for AssistsX — cloud relay to companion devices and accessibility node JSON",
   "type": "module",
   "license": "MIT",
@@ -21,6 +21,7 @@
   "scripts": {
     "build": "tsc",
     "prepack": "npm run build && npm run docs:verify",
+    "release": "node scripts/release.mjs",
     "start": "node dist/index.js",
     "dev": "tsx src/index.ts",
     "docs:sync": "bash scripts/sync-docs.sh",
@@ -30,10 +31,12 @@
     "test:local-stdio": "npm run build && tsx scripts/test-local-stdio.mts",
     "test:adb-device": "tsx scripts/test-adb-device.mts",
     "test:local-rpc": "tsx scripts/test-local-rpc.mts",
+    "test:multi-device": "tsx scripts/test-multi-device.mts",
     "test:local-pair": "npm run build && tsx scripts/test-local-pair.mts",
     "test:pair-tool": "npm run build && tsx scripts/test-pair-tool.mts",
     "test:auto-mode": "npm run build && tsx scripts/test-auto-mode.mts",
-    "test:local-http": "npm run build && tsx scripts/test-local-http.mts"
+    "test:local-http": "npm run build && tsx scripts/test-local-http.mts",
+    "test:daemon": "npm run build && tsx scripts/test-daemon.mts"
   },
   "keywords": [
     "mcp",
@@ -44,6 +47,7 @@
   ],
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.29.0",
+    "bonjour-service": "^1.4.4",
     "dotenv": "^17.4.2",
     "pngjs": "^7.0.0",
     "qrcode": "^1.5.4",

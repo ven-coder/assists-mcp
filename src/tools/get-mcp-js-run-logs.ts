@@ -4,7 +4,7 @@
 
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { fetchJsRunLogs, resolveBaseUrl } from '../client/node-service.js'
-import { baseUrlSchema, errResult, okResult } from '../utils/mcp-response.js'
+import { baseUrlSchema, deviceSchema, errResult, okResult } from '../utils/mcp-response.js'
 import { z } from 'zod'
 
 const inputSchema = {
@@ -45,6 +45,7 @@ const inputSchema = {
         'Default: false (only code lengths are returned to keep the response small).',
     ),
   baseUrl: baseUrlSchema,
+  device: deviceSchema,
 }
 
 export type GetJsRunLogsArgs = {
@@ -54,6 +55,7 @@ export type GetJsRunLogsArgs = {
   limit?: number
   includeCode?: boolean
   baseUrl?: string
+  device?: string
 }
 
 export function registerGetJsRunLogs(server: McpServer): void {
@@ -80,7 +82,7 @@ export function registerGetJsRunLogs(server: McpServer): void {
           toTime: args.toTime,
           limit: args.limit,
           includeCode: args.includeCode,
-        })
+        }, args.device)
         return okResult(result)
       } catch (err) {
         return errResult(err)

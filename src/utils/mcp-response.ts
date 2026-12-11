@@ -22,6 +22,15 @@ export const baseUrlSchema = z
   .optional()
   .describe('Unsupported in cloud relay mode.')
 
+export const deviceSchema = z
+  .string()
+  .min(1)
+  .optional()
+  .describe(
+    'Local mode only: target phone by ADB serial (preferred) or paired device ID prefix (see list_devices). ' +
+      'Omit to use the current default device. Multiple phones can be connected at the same time.',
+  )
+
 export const modeSchema = z
   .enum(['slim', 'raw'])
   .optional()

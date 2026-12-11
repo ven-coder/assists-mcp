@@ -59,7 +59,7 @@ exit 0
   await writeFile(path.join(records, `${unrelated}-lan.json`), JSON.stringify({ ...device, certificateSha256: unrelated, transport: 'lan' }))
   const noFallback = await run('test-device\tdevice', 1)
   assert.equal(noFallback.exit, 1)
-  assert.match(noFallback.err, /matching paired LAN device/)
+  assert.match(noFallback.err, /unreachable|Pair it over LAN/i)
   await writeFile(path.join(records, `${fingerprint}-lan.json`), JSON.stringify({ ...device, transport: 'lan' }))
   const ambiguous = await run('', address.port)
   assert.equal(ambiguous.exit, 0)

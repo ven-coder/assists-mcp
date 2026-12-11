@@ -12,6 +12,7 @@ import {
 import { savePngFile } from '../utils/capture-file.js'
 import {
   baseUrlSchema,
+  deviceSchema,
   errResult,
   okImageResult,
   resolveScope,
@@ -34,6 +35,7 @@ const inputSchema = {
     ),
   scope: scopeSchema,
   baseUrl: baseUrlSchema,
+  device: deviceSchema,
 }
 
 export type GetScreenScreenshotArgs = {
@@ -41,6 +43,7 @@ export type GetScreenScreenshotArgs = {
   outputDir?: string
   scope?: NodeLookupScope
   baseUrl?: string
+  device?: string
 }
 
 export function registerGetScreenScreenshot(server: McpServer): void {
@@ -60,7 +63,7 @@ export function registerGetScreenScreenshot(server: McpServer): void {
       try {
         const baseUrl = resolveBaseUrl(args.baseUrl)
         const scope = resolveScope(args.scope)
-        const capture = await captureCurrentPageWithImage(baseUrl, scope)
+        const capture = await captureCurrentPageWithImage(baseUrl, scope, args.device)
         const shouldSave = args.save !== false
 
         let filePath: string | undefined

@@ -32,20 +32,18 @@ const CAPTURE_ATTEMPTS = 3
 /** 重试间隔基数（毫秒），指数退避 */
 const CAPTURE_RETRY_BASE_MS = 200
 
-/** 进程内串行锁：避免 Agent 并行调用时互相踩 capture 文件 */
-let captureChain: Promise<unknown> = Promise.resolve()
+/** 进程内按设备串行：避免同一台手机上并行采集互相踩 capture 文件，不同手机可并行。 */
+const captureChains = new Map<string, Promise<unknown>>()
 
-async function withCaptureLock<T>(fn: () => Promise<T>): Promise<T> {
-  const prev = captureChain
-  let release!: () => void
-  captureChain = new Promise<void>((resolve) => {
-    release = resolve
-  })
-  await prev.catch(() => undefined)
+async function withCaptureLock<T>(key: string, fn: () => Promise<T>): Promise<T> {
+  const previous = captureChains.get(key) ?? Promise.resolve()
+  const run = previous.then(fn, fn)
+  const marker = run.catch(() => undefined)
+  captureChains.set(key, marker)
   try {
-    return await fn()
+    return await run
   } finally {
-    release()
+    if (captureChains.get(key) === marker) captureChains.delete(key)
   }
 }
 
@@ -87,8 +85,9 @@ function decodeImagePayload(data: unknown): Uint8Array {
 
 export async function cloudFetchDataPaths(
   scope: NodeLookupScope = 'active_window',
+  device?: string,
 ): Promise<DataPaths> {
-  return relayRpc<DataPaths>('get_data_paths', { scope })
+  return relayRpc<DataPaths>('get_data_paths', { scope }, device)
 }
 
 export async function cloudFetchTextData(path: string): Promise<NodeTree> {
@@ -110,14 +109,15 @@ export async function cloudFetchImageBytes(path: string): Promise<Uint8Array> {
 
 async function captureCurrentPageWithImageOnce(
   scope: NodeLookupScope,
+  device?: string,
 ): Promise<CaptureWithImageResult> {
   if (isLocalMode()) {
-    const data = await relayRpc<{ nodes: NodeTree | string; image: unknown; scope?: string }>('capture_page', { scope })
+    const data = await relayRpc<{ nodes: NodeTree | string; image: unknown; scope?: string }>('capture_page', { scope }, device)
     const image = decodeImagePayload(data.image)
     const nodes = typeof data.nodes === 'string' ? JSON.parse(data.nodes) as NodeTree : data.nodes
     return { nodes, image, screen: readPngSize(image), scope: data.scope || scope }
   }
-  const dataPaths = await cloudFetchDataPaths(scope)
+  const dataPaths = await cloudFetchDataPaths(scope, device)
 
   if (!dataPaths.textPath || !dataPaths.imagePath) {
     const hint =
@@ -140,12 +140,13 @@ async function captureCurrentPageWithImageOnce(
 
 export async function cloudCaptureCurrentPageWithImage(
   scope: NodeLookupScope = 'active_window',
+  device?: string,
 ): Promise<CaptureWithImageResult> {
-  return withCaptureLock(async () => {
+  return withCaptureLock(device?.trim().toLowerCase() || 'default', async () => {
     let lastError: unknown
     for (let attempt = 1; attempt <= CAPTURE_ATTEMPTS; attempt++) {
       try {
-        return await captureCurrentPageWithImageOnce(scope)
+        return await captureCurrentPageWithImageOnce(scope, device)
       } catch (err) {
         lastError = err
         if (attempt >= CAPTURE_ATTEMPTS || !isRetryableCaptureError(err)) {
@@ -162,8 +163,9 @@ export async function cloudCaptureCurrentPageWithImage(
 
 export async function cloudCaptureCurrentPage(
   scope: NodeLookupScope = 'active_window',
+  device?: string,
 ): Promise<CaptureResult> {
-  const withImage = await cloudCaptureCurrentPageWithImage(scope)
+  const withImage = await cloudCaptureCurrentPageWithImage(scope, device)
   return {
     nodes: withImage.nodes,
     screen: withImage.screen,
@@ -173,26 +175,29 @@ export async function cloudCaptureCurrentPage(
 
 export async function cloudExecuteJs(
   request: ExecuteJsRequest,
+  device?: string,
 ): Promise<ExecuteJsResponse> {
   return relayRpc<ExecuteJsResponse>('js_run', {
     code: request.code,
     timeoutMs: request.timeoutMs,
     autoClose: request.autoClose,
-  })
+  }, device)
 }
 
 export async function cloudFetchPluginLogs(
   request: FetchPluginLogsRequest = {},
+  device?: string,
 ): Promise<PluginLogsResponse> {
   return relayRpc<PluginLogsResponse>('plugin_logs', {
     packageName: request.packageName,
     fileName: request.fileName,
     maxChars: request.maxChars,
-  })
+  }, device)
 }
 
 export async function cloudFetchJsRunLogs(
   request: FetchJsRunLogsRequest = {},
+  device?: string,
 ): Promise<JsRunLogsResponse> {
   return relayRpc<JsRunLogsResponse>('js_run_logs', {
     date: request.date,
@@ -200,40 +205,43 @@ export async function cloudFetchJsRunLogs(
     to: request.toTime,
     limit: request.limit,
     includeCode: request.includeCode,
-  })
+  }, device)
 }
 
 export async function cloudInstallLanPlugin(
   request: InstallLanPluginRequest,
+  device?: string,
 ): Promise<InstallLanPluginResponse> {
   return relayRpc<InstallLanPluginResponse>('plugin_install', {
     url: request.url,
-  })
+  }, device)
 }
 
-export async function cloudListPlugins(): Promise<ListPluginsResponse> {
-  return relayRpc<ListPluginsResponse>('plugin_list')
+export async function cloudListPlugins(device?: string): Promise<ListPluginsResponse> {
+  return relayRpc<ListPluginsResponse>('plugin_list', undefined, device)
 }
 
 export async function cloudRunPlugin(
   request: RunPluginRequest,
+  device?: string,
 ): Promise<RunPluginResponse> {
   return relayRpc<RunPluginResponse>('plugin_run', {
     packageName: request.packageName,
     url: request.url,
-  })
+  }, device)
 }
 
-export async function cloudGetRunningPlugin(): Promise<RunningPluginResponse> {
-  return relayRpc<RunningPluginResponse>('plugin_running')
+export async function cloudGetRunningPlugin(device?: string): Promise<RunningPluginResponse> {
+  return relayRpc<RunningPluginResponse>('plugin_running', undefined, device)
 }
 
 export async function cloudStopPlugin(
   request: StopPluginRequest,
+  device?: string,
 ): Promise<StopPluginResponse> {
   return relayRpc<StopPluginResponse>('plugin_stop', {
     packageName: request.packageName,
-  })
+  }, device)
 }
 
 export async function cloudFetchImageSize(path: string): Promise<PngSize> {

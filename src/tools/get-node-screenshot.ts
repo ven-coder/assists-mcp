@@ -14,6 +14,7 @@ import { computeNodeCropRect } from '../utils/node-crop.js'
 import { cropPng } from '../utils/png-crop.js'
 import {
   baseUrlSchema,
+  deviceSchema,
   errResult,
   okImageResult,
   resolveScope,
@@ -55,6 +56,7 @@ const inputSchema = {
     ),
   scope: scopeSchema,
   baseUrl: baseUrlSchema,
+  device: deviceSchema,
 }
 
 export type GetNodeScreenshotArgs = {
@@ -66,6 +68,7 @@ export type GetNodeScreenshotArgs = {
   outputDir?: string
   scope?: NodeLookupScope
   baseUrl?: string
+  device?: string
 }
 
 export function registerGetNodeScreenshot(server: McpServer): void {
@@ -88,7 +91,7 @@ export function registerGetNodeScreenshot(server: McpServer): void {
 
         const baseUrl = resolveBaseUrl(args.baseUrl)
         const scope = resolveScope(args.scope)
-        const capture = await captureCurrentPageWithImage(baseUrl, scope)
+        const capture = await captureCurrentPageWithImage(baseUrl, scope, args.device)
         const target = resolveTargetNode(capture.nodes, {
           path: args.path,
           viewId: args.viewId,

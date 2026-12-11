@@ -15,6 +15,7 @@ import {
 import { pruneAndSlimTree } from '../utils/node-slim.js'
 import {
   baseUrlSchema,
+  deviceSchema,
   errResult,
   fieldEnum,
   modeSchema,
@@ -37,6 +38,7 @@ const inputSchema = {
     ),
   scope: scopeSchema,
   baseUrl: baseUrlSchema,
+  device: deviceSchema,
 }
 
 export type GetCurrentPageNodesArgs = {
@@ -44,6 +46,7 @@ export type GetCurrentPageNodesArgs = {
   fields?: NodeFieldKey[]
   scope?: NodeLookupScope
   baseUrl?: string
+  device?: string
 }
 
 export function registerGetCurrentPageNodes(server: McpServer): void {
@@ -63,7 +66,7 @@ export function registerGetCurrentPageNodes(server: McpServer): void {
         const baseUrl = resolveBaseUrl(args.baseUrl)
         const scope = resolveScope(args.scope)
         const mode = resolveMode(args.mode)
-        const capture = await captureCurrentPage(baseUrl, scope)
+        const capture = await captureCurrentPage(baseUrl, scope, args.device)
 
         const nodes =
           mode === 'slim'
