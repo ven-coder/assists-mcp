@@ -7,7 +7,7 @@
  * 电脑 → 手机的数据面仍然由 daemon 主动拨号，这里只负责把授权关系建起来。
  */
 
-import { hostname, networkInterfaces } from 'node:os'
+import { hostname } from 'node:os'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { PACKAGE_VERSION } from '../config.js'
 import { enrollLanDevice, listPairedDevices } from '../client/local-devices.js'
@@ -15,6 +15,9 @@ import { localPairingChanged } from '../client/local-rpc.js'
 import { retryLocalHeartbeat } from '../client/local-heartbeat.js'
 import { logEvent } from '../utils/file-logger.js'
 import { logLocalMcp, shortLogId } from '../utils/local-mcp-logger.js'
+import { localIpv4Hosts } from './local-hosts.js'
+
+export { localIpv4Hosts } from './local-hosts.js'
 
 const MAX_BODY_BYTES = 256 * 1024
 
@@ -170,18 +173,4 @@ export async function startLanListener(options: LanListenerOptions): Promise<{ p
       await new Promise<void>((resolve) => server.close(() => resolve()))
     },
   }
-}
-
-/** 本机所有可用于对外通告的 IPv4 地址。 */
-export function localIpv4Hosts(): string[] {
-  const hosts: string[] = []
-  for (const [name, list] of Object.entries(networkInterfaces())) {
-    if (/^(lo|gif|stf|anpi|utun|awdl|llw|ipsec|vnic)/i.test(name)) continue
-    for (const info of list ?? []) {
-      if (info.family !== 'IPv4' || info.internal) continue
-      if (info.address.startsWith('169.254.') || info.address.startsWith('127.')) continue
-      hosts.push(info.address)
-    }
-  }
-  return [...new Set(hosts)]
 }

@@ -37,6 +37,7 @@
     "test:auto-mode": "npm run build && tsx scripts/test-auto-mode.mts",
     "test:local-http": "npm run build && tsx scripts/test-local-http.mts",
     "test:daemon": "npm run build && tsx scripts/test-daemon.mts",
+    "test:discovery-hosts": "npm run build && tsx scripts/test-discovery-hosts.mts",
     "test:local-logs": "tsx scripts/test-local-mcp-log.mts"
   },
   "keywords": [

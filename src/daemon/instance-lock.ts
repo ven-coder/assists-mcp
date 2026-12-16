@@ -10,7 +10,7 @@ import { configDir, lockFile } from './paths.js'
 
 type LockContent = { pid: number; startedAt: number }
 
-function pidAlive(pid: number): boolean {
+export function isProcessAlive(pid: number): boolean {
   try {
     process.kill(pid, 0)
     return true
@@ -20,7 +20,7 @@ function pidAlive(pid: number): boolean {
   }
 }
 
-async function readLock(): Promise<LockContent | undefined> {
+export async function readInstanceLock(): Promise<LockContent | undefined> {
   try {
     const parsed = JSON.parse(await readFile(lockFile(), 'utf8')) as Partial<LockContent>
     if (Number.isInteger(parsed.pid) && (parsed.pid as number) > 0) {
@@ -28,6 +28,15 @@ async function readLock(): Promise<LockContent | undefined> {
     }
   } catch { /* 缺失或损坏都按无锁处理 */ }
   return undefined
+}
+
+/** 清理锁文件；指定 pid 时只清理属于该 pid 的锁，避免误删新实例的锁。 */
+export async function clearInstanceLock(pid?: number): Promise<void> {
+  if (pid !== undefined) {
+    const current = await readInstanceLock()
+    if (current && current.pid !== pid) return
+  }
+  await unlink(lockFile()).catch(() => undefined)
 }
 
 /**
@@ -41,13 +50,13 @@ export async function acquireInstanceLock(): Promise<(() => Promise<void>) | nul
     try {
       await writeFile(lockFile(), JSON.stringify(content), { flag: 'wx', mode: 0o600 })
       return async () => {
-        const current = await readLock()
+        const current = await readInstanceLock()
         if (current?.pid === process.pid) await unlink(lockFile()).catch(() => undefined)
       }
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
-      const existing = await readLock()
-      if (existing && pidAlive(existing.pid)) return null
+      const existing = await readInstanceLock()
+      if (existing && isProcessAlive(existing.pid)) return null
       await unlink(lockFile()).catch(() => undefined)
     }
   }

@@ -3,6 +3,7 @@
  * 仅支持经 assists-server 云端中继 + MCP OAuth RS
  */
 
+import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -64,7 +65,18 @@ export function getOAuthIssuerUrl(): string {
   return getAssistsServerUrl()
 }
 
-export const PACKAGE_VERSION = '0.8.8'
+const FALLBACK_PACKAGE_VERSION = '0.8.9'
+
+function readPackageVersion(): string {
+  try {
+    const parsed = JSON.parse(readFileSync(path.join(packageRoot, 'package.json'), 'utf8')) as { version?: unknown }
+    if (typeof parsed.version === 'string' && parsed.version.trim()) return parsed.version.trim()
+  } catch { /* 读取失败时退回内置版本，不影响启动 */ }
+  return FALLBACK_PACKAGE_VERSION
+}
+
+/** 版本唯一事实来源为 package.json，避免与常量漂移导致 daemon 升级判断失效。 */
+export const PACKAGE_VERSION = readPackageVersion()
 
 /** 嵌入的 assistsx-js-docs 语料根目录（含 docs.config.json 与 docs/） */
 export function getEmbeddedDocsRoot(): string {

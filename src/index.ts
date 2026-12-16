@@ -35,6 +35,7 @@ import { localIpv4Hosts, startLanListener } from './daemon/lan.js'
 import { startDiscovery } from './daemon/discovery.js'
 import { loadOrCreateIdentity } from './daemon/identity.js'
 import { ensureDaemon } from './daemon/spawn.js'
+import { stopDaemon } from './daemon/daemon-control.js'
 import { runStdioProxy } from './daemon/proxy-stdio.js'
 import { installService, serviceStatus, uninstallService } from './daemon/service.js'
 import { DEFAULT_BRIDGE_PORT, DEFAULT_LAN_PORT, DEFAULT_MCP_PORT, registryFile } from './daemon/paths.js'
@@ -55,8 +56,22 @@ function parseListen(value: string): { host: string; port: number } {
   return { host: match[1]!, port }
 }
 
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms))
+/** 网络变化后同步 daemon.json 里的 hosts；只更新仍属于当前进程的注册表。 */
+async function refreshRegistryHosts(pid: number, hosts: string[]): Promise<void> {
+  const current = await readRegistry()
+  if (!current || current.pid !== pid) return
+  await writeRegistry({
+    pid: current.pid,
+    startedAt: current.startedAt,
+    mcpHost: current.mcpHost,
+    mcpPort: current.mcpPort,
+    bridgePort: current.bridgePort,
+    lanPort: current.lanPort,
+    token: current.token,
+    hosts,
+    transport: current.transport,
+    version: current.version,
+  })
 }
 
 /**
@@ -170,7 +185,14 @@ async function startServe(argv: string[]): Promise<void> {
         lanPort: lan.port,
         mcpPort: http.port,
         transport,
-        hosts,
+        getHosts: localIpv4Hosts,
+        onHostsChanged: (nextHosts) => {
+          void refreshRegistryHosts(process.pid, nextHosts).catch((error: unknown) => {
+            logEvent('registry_hosts_refresh_failed', {
+              message: error instanceof Error ? error.message : String(error),
+            })
+          })
+        },
         computerId: identity.id,
         computerName: identity.name,
       })
@@ -251,13 +273,7 @@ async function startDaemonCommand(argv: string[]): Promise<void> {
       console.error('assists-mcp daemon: not running')
       return
     }
-    try { process.kill(entry.pid, 'SIGTERM') } catch { /* 进程已退出 */ }
-    const deadline = Date.now() + 8_000
-    while (Date.now() < deadline) {
-      if (!(await probeDaemon(entry, 500))) break
-      await sleep(200)
-    }
-    await clearRegistry(entry.pid)
+    await stopDaemon(entry, 5_000)
     console.error('assists-mcp daemon: stopped')
     return
   }
